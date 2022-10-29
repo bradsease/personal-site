@@ -1,0 +1,27 @@
+api:
+  dashboard: false
+  insecure: true
+
+entryPoints:
+  http:
+    address: ":80"
+  https:
+    address: ":443"
+
+tls:
+  options:
+    default:
+      minVersion: VersionTLS12
+
+providers:
+  docker:
+    endpoint: "unix:///var/run/docker.sock"
+    exposedByDefault: false
+    network: web
+
+certificatesResolvers:
+  letsencrypt_tls:
+    acme:
+      tlsChallenge: {}
+      email: bradsease@gmail.com
+      storage: acme.json
