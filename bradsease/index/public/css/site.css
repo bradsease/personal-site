@@ -1,0 +1,267 @@
+/* Layout adapted from Hugo Coder. See /licenses/hugo-coder.txt. */
+@font-face {
+  font-family: Lato;
+  font-style: normal;
+  font-weight: 700;
+  src: url("/fonts/lato-bold.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: Merriweather;
+  font-style: normal;
+  font-weight: 300;
+  src: url("/fonts/merriweather-light.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Site Icons Solid";
+  font-style: normal;
+  font-weight: 900;
+  src: url("/fonts/icons-solid.woff2") format("woff2");
+}
+
+@font-face {
+  font-family: "Site Icons Brands";
+  font-style: normal;
+  font-weight: 400;
+  src: url("/fonts/icons-brands.woff2") format("woff2");
+}
+
+/* Keep the original browser resets and icons in print as well as on screen. */
+html {
+  line-height: 1.15;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+}
+h1 {
+  font-size: 2em;
+  margin: 0.67em 0;
+}
+img {
+  border-style: none;
+}
+
+/* Original Font Awesome 5.7.2 glyphs; no icon library is needed. */
+.icon {
+  display: inline-block;
+  font-family: "Site Icons Solid";
+  font-style: normal;
+  font-weight: 900;
+  font-variant: normal;
+  line-height: 1;
+  text-rendering: auto;
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+.icon.brand {
+  font-family: "Site Icons Brands";
+  font-weight: 400;
+}
+
+.about .icon {
+  font-size: 2em;
+}
+.icon-envelope::before {
+  content: "\f0e0";
+}
+.icon-graduation-cap::before {
+  content: "\f19d";
+}
+.icon-github::before {
+  content: "\f09b";
+}
+.icon-linkedin::before {
+  content: "\f08c";
+}
+.icon-key::before {
+  content: "\f084";
+}
+
+/* The old theme applied its page layout only to screens. */
+@media screen {
+  html {
+    box-sizing: border-box;
+    font-size: 62.5%;
+  }
+
+  *,
+  *::before,
+  *::after {
+    box-sizing: inherit;
+  }
+
+  body {
+    margin: 0;
+    color: #212121;
+    background-color: #fafafa;
+    font-family: Merriweather, Georgia, serif;
+    font-size: 1.6em;
+    font-weight: 300;
+    line-height: 1.8em;
+  }
+
+  a {
+    color: #1565c0;
+    font-weight: 300;
+    text-decoration: none;
+  }
+
+  a:hover,
+  a:focus {
+    text-decoration: underline;
+  }
+
+  p {
+    margin: 2rem 0;
+  }
+
+  h1,
+  h2 {
+    margin: 6.4rem 0 3.2rem;
+    color: #000;
+    font-family: Lato, Helvetica, sans-serif;
+    font-weight: 700;
+  }
+
+  h1 {
+    font-size: 3.2rem;
+    line-height: 3.6rem;
+  }
+
+  h2 {
+    font-size: 2.8rem;
+    line-height: 3.2rem;
+  }
+
+  img {
+    max-width: 100%;
+    border-style: none;
+  }
+
+  .wrapper {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+    width: 100%;
+  }
+
+  .error-page {
+    padding-top: 6rem;
+  }
+
+  .container {
+    width: 100%;
+    max-width: 90rem;
+    margin: 0 auto;
+    padding: 0 2rem;
+  }
+
+  .content {
+    display: flex;
+    flex: 1;
+    margin: 1.6rem 0 3.2rem;
+  }
+
+  .centered {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .about,
+  .error {
+    text-align: center;
+  }
+
+  .avatar img {
+    width: 20rem;
+    height: auto;
+    border-radius: 50%;
+  }
+
+  .about h1,
+  .error h1 {
+    margin: 2rem 0 0.5rem;
+  }
+
+  .about h2 {
+    margin: 1rem 0 0.5rem;
+    font-size: 2.4rem;
+  }
+
+  .about ul {
+    margin: 3rem 0 1rem;
+    padding: 0;
+    list-style: none;
+  }
+
+  .about li {
+    display: inline-block;
+    position: relative;
+  }
+
+  .about li a {
+    margin: 0 1rem;
+    color: #212121;
+    font-size: 1.6rem;
+    text-transform: uppercase;
+  }
+
+  .about li a:hover,
+  .about li a:focus {
+    color: #1565c0;
+  }
+
+  .about .icon {
+    font-size: 3.2rem;
+  }
+
+  .error h1 {
+    font-size: 4.6rem;
+  }
+
+  .error h2 {
+    margin: 2rem 0 3.2rem;
+    font-size: 3.2rem;
+  }
+
+  .footer {
+    width: 100%;
+    margin-bottom: 1rem;
+    text-align: center;
+    line-height: 2rem;
+  }
+
+  @media only screen and (max-width: 768px) {
+    body {
+      line-height: 1.6em;
+    }
+    h1 {
+      font-size: 3rem;
+      line-height: 3.4rem;
+    }
+    h2 {
+      font-size: 2.6rem;
+      line-height: 3rem;
+    }
+    .avatar img {
+      width: 10rem;
+    }
+    .about h2 {
+      font-size: 2rem;
+    }
+    .about li a {
+      font-size: 1.4rem;
+    }
+    .error h1 {
+      font-size: 3.2rem;
+    }
+    .error h2 {
+      font-size: 2.8rem;
+    }
+  }
+}
