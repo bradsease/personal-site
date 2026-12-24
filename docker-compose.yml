@@ -1,33 +1,63 @@
-version: "3"
-
 services:
 
   traefik:
     container_name: traefik
-    image: traefik:latest
+    image: traefik:v3.8.3
+    depends_on:
+      docker_socket_proxy:
+        condition: service_healthy
     ports:
       - "80:80"
       - "443:443"
     volumes:
       - /etc/localtime:/etc/localtime:ro
-      - /var/run/docker.sock:/var/run/docker.sock:ro
-      - ./traefik/traefik.yml:/traefik.yml:ro
-      - ./traefik/acme.json:/acme.json
+      - ./traefik/traefik.yml:/etc/traefik/traefik.yml:ro
+      - ./traefik/dynamic:/etc/traefik/dynamic:ro
+      - type: bind
+        source: ./traefik/acme.json
+        target: /acme.json
+        bind:
+          create_host_path: false
     networks:
       - web
+      - docker_api
     restart: always
-    labels:
-      - traefik.enable=true
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
-      - traefik.http.middlewares.sts_headers.headers.frameDeny=true
-      - traefik.http.middlewares.sts_headers.headers.forceSTSHeader=true
-      - traefik.http.middlewares.sts_headers.headers.STSPreload=true
-      - traefik.http.middlewares.sts_headers.headers.STSIncludeSubdomains=true
-      - traefik.http.middlewares.sts_headers.headers.STSSeconds=315360000
-      - traefik.http.middlewares.sts_headers.headers.browserXSSFilter=true
-      - traefik.http.middlewares.sts_headers.headers.contentTypeNoSniff=true
-
-      - traefik.http.middlewares.ssl_redirect.redirectScheme.scheme=https
+  docker_socket_proxy:
+    image: tecnativa/docker-socket-proxy:3.4@sha256:c515059ceacd2c91caae8c89476d2bdd16d5380cd87fd408dabc11a1ba106c78
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp:rw,noexec,nosuid,nodev,size=16m,mode=1777
+      - /run:rw,noexec,nosuid,nodev,size=1m,mode=0755
+    mem_limit: 128m
+    pids_limit: 128
+    environment:
+      CONTAINERS: "1"
+      EVENTS: "1"
+      PING: "1"
+      VERSION: "1"
+      POST: "0"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - docker_api
+    restart: always
+    healthcheck:
+      test: ["CMD", "wget", "--quiet", "--tries=1", "--spider", "http://127.0.0.1:2375/_ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
 
   bradsease:
     container_name: bradsease
@@ -42,13 +72,7 @@ services:
     restart: always
     labels:
       - traefik.enable=true
-      - traefik.http.routers.personal_site_http.entrypoints=http
-      - traefik.http.routers.personal_site_http.rule=Host(`www.bradsease.com`)
-      - traefik.http.routers.personal_site_http.middlewares=ssl_redirect
-      - traefik.http.routers.personal_site.entrypoints=https
       - traefik.http.routers.personal_site.rule=Host(`www.bradsease.com`)
-      - traefik.http.routers.personal_site.middlewares=sts_headers
-      - traefik.http.routers.personal_site.tls.certresolver=letsencrypt_tls
       - traefik.http.services.personal_site.loadbalancer.server.port=9090
 
   catives:
@@ -64,13 +88,7 @@ services:
       - ALL
     labels:
       - traefik.enable=true
-      - traefik.http.routers.cat_index_http.entrypoints=http
-      - traefik.http.routers.cat_index_http.rule=Host(`catives.design`)
-      - traefik.http.routers.cat_index_http.middlewares=ssl_redirect
-      - traefik.http.routers.cat_index.entrypoints=https
       - traefik.http.routers.cat_index.rule=Host(`catives.design`)
-      - traefik.http.routers.cat_index.middlewares=sts_headers
-      - traefik.http.routers.cat_index.tls.certresolver=letsencrypt_tls
       - traefik.http.services.cat_index.loadbalancer.server.port=9090
 
   wedding_index:
@@ -85,15 +103,10 @@ services:
       - ALL
     labels:
       - traefik.enable=true
-      - traefik.http.routers.wedding_site_http.entrypoints=http
-      - traefik.http.routers.wedding_site_http.rule=Host(`www.bradandcat.com`)
-      - traefik.http.routers.wedding_site_http.middlewares=ssl_redirect
-      - traefik.http.routers.wedding_site.entrypoints=https
       - traefik.http.routers.wedding_site.rule=Host(`www.bradandcat.com`)
-      - traefik.http.routers.wedding_site.middlewares=sts_headers
-      - traefik.http.routers.wedding_site.tls.certresolver=letsencrypt_tls
       - traefik.http.services.wedding_site.loadbalancer.server.port=9090
 
 networks:
-  web:
-    # external: true
+  web: {}
+  docker_api:
+    internal: true
