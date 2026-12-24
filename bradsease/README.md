@@ -18,6 +18,15 @@ Canonical links still identify `https://www.bradsease.com`.
 Contact links still open their external services.
 No external service is needed to display a page.
 
+## Dark appearance
+
+The home and error pages use a dark charcoal background, light text, and blue links.
+This is the default on all screens, regardless of the device's colour preference.
+The palette is defined by the custom properties at the start of `@media screen`
+in `index/public/css/site.css`. Keyboard focus has a visible blue outline.
+Print output keeps the existing light browser styling.
+The other two sites are unchanged.
+
 ## Files to keep
 
 - `index.html`: The home page.

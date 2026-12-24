@@ -171,6 +171,28 @@ class StaticSiteTests(unittest.TestCase):
         self.assertTrue(all(i.get("aria-hidden") == "true" for i in icons))
         self.assertTrue((public("bradsease") / ".well-known" / "keybase.txt").is_file())
 
+    def test_brad_dark_palette_has_accessible_contrast(self):
+        css = (public("bradsease") / "css" / "site.css").read_text()
+        palette = re.search(r"@media screen\s*\{\s*:root\s*\{([^}]+)\}", css)
+        self.assertIsNotNone(palette, "Keep dark colours scoped to screens, not print")
+        self.assertIn("color-scheme: dark;", palette[1])
+        colours = dict(re.findall(r"--([\w-]+):\s*(#[0-9a-f]{6});", palette[1]))
+
+        def luminance(hex_colour):
+            channels = [int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
+            linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
+            return sum(c * weight for c, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+
+        background = luminance(colours["background"])
+        self.assertLess(background, 0.05)
+        for name in ("text", "heading", "muted", "accent"):
+            with self.subTest(colour=name):
+                contrast = (luminance(colours[name]) + 0.05) / (background + 0.05)
+                self.assertGreaterEqual(contrast, 4.5)
+                self.assertIn(f"var(--{name})", css)
+        self.assertIn("background-color: var(--background);", css)
+        self.assertRegex(css, r"a:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\)")
+
     def test_no_generator_or_package_install_is_needed(self):
         for site in SITES:
             with self.subTest(site=site):
