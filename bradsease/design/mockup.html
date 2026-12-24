@@ -1,0 +1,876 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Brad Sease · Portfolio interaction study</title>
+<style>
+  @font-face {font-family:Lato; font-weight:700; src:url(../index/public/fonts/lato-bold.woff2)}
+  @font-face {font-family:Solid; src:url(../index/public/fonts/icons-solid.woff2)}
+  @font-face {font-family:Brands; src:url(../index/public/fonts/icons-brands.woff2)}
+  * {box-sizing:border-box}
+  body {margin:0}
+  #stage {
+    --blue:#82b7f5;
+    position:relative; isolation:isolate; overflow:hidden; display:grid; place-items:center;
+    min-height:100vh; min-height:100dvh; background:#181a1d; color:#f5f6f7;
+    font:700 16px Lato, sans-serif; text-align:center; color-scheme:dark;
+  }
+  #stage [hidden] {display:none}
+  #stage.live {height:100dvh; min-height:0; background:#080d15}
+  #profile {padding:28px 0 44px}
+  #portrait {width:200px; border-radius:50%; vertical-align:middle}
+  #stage h1 {font:700 32px/36px Lato,sans-serif; margin:28px 0 10px; color:#f5f6f7}
+  #stage h2 {font:700 24px/32px Lato,sans-serif; margin:0; color:#b5bcc6}
+  #contacts {display:flex; justify-content:center; gap:24px; margin:30px 0 38px; color:#e0e3e7; font:32px/1 Solid}
+  #contacts span {font-family:Brands}
+  #stage button, #stage input {appearance:none; margin:0; padding:0; cursor:pointer; color:inherit; touch-action:manipulation}
+  #stage button {display:grid; place-items:center; width:44px; height:44px; border:1px solid transparent; border-radius:10px; background:transparent}
+  #stage button:hover {color:white; background:#82b7f514}
+  #stage button:focus-visible, #stage input:focus-visible, #stage canvas:focus-visible {outline:2px solid var(--blue); outline-offset:3px}
+  #stage button:disabled {opacity:.32; cursor:default}
+  #stage .spacecraft-target {position:absolute; transform:translate(-50%,-50%); border-radius:50%}
+  #stage .spacecraft-target:hover {border-color:var(--blue)}
+  #stage .remove {color:#ffcf8e}
+  #stage svg {width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.5; stroke-linejoin:round; stroke-linecap:round}
+  #stage svg[role=progressbar] {overflow:visible}
+  #stage button[aria-pressed=true] {color:#b6d9ff; border-color:#82b7f55c; background:#82b7f522}
+  #stage button[aria-pressed=true] svg {filter:drop-shadow(0 0 6px #63a9ff82)}
+  #stage canvas {display:block; position:absolute; inset:0; width:100%; height:100%; touch-action:none}
+  #stage canvas:focus-visible {outline-offset:-4px}
+  #switcher, #tools, #transport {
+    display:flex; align-items:center; justify-content:center; color:#b4c5d8;
+    border:1px solid #abcfff30; border-radius:15px; background:#101824eb;
+    box-shadow:0 4px 24px #0003; padding:4px; gap:2px;
+  }
+  #stage:not(.live) #switcher {padding:0; gap:12px; border:0; box-shadow:none; background:none}
+  #stage:not(.live) #switcher button {
+    width:min(116px, 28vw); height:72px; border:1px solid #384758; border-radius:15px;
+    color:#cbe2ff; background:radial-gradient(ellipse at 45% 110%,#1d3857,transparent 74%),#0e151f;
+    transition:border-color .2s, transform .2s;
+  }
+  #stage:not(.live) #switcher button:hover {border-color:var(--blue); transform:translateY(-3px)}
+  #stage:not(.live) #switcher svg {width:42px; height:42px; stroke-width:1.15}
+  .live #switcher, #transport, #tools {position:absolute; z-index:1}
+  .live #switcher, #transport {top:max(18px, env(safe-area-inset-top))}
+  .live #switcher {left:max(18px, env(safe-area-inset-left))}
+  #transport {right:max(18px, env(safe-area-inset-right))}
+  #tools {bottom:max(22px, env(safe-area-inset-bottom)); left:50%; transform:translateX(-50%)}
+  #tools.model {--editor-height:54px}
+  .rule {width:1px; height:22px; background:#abcfff38; margin:0 6px}
+  #stage label {display:flex; align-items:center; gap:10px; margin:0 12px}
+  #stage input {background:transparent; width:96px; height:44px; border:0}
+  #stage input::-webkit-slider-runnable-track {height:3px; border-radius:2px; background:linear-gradient(to right,var(--blue) var(--v),#415266 var(--v))}
+  #stage input::-webkit-slider-thumb {appearance:none; width:13px; height:13px; margin-top:-5px; background:#dcecff; border-radius:50%}
+  #stage input::-moz-range-track {height:3px; background:#415266}
+  #stage input::-moz-range-progress {height:3px; background:var(--blue)}
+  #stage input::-moz-range-thumb {background:#dcecff; border:0}
+  @media (max-width:768px) {
+    #portrait {width:100px}
+    #stage h1 {font-size:30px; line-height:34px}
+    #stage h2 {font-size:20px}
+    #contacts {gap:20px}
+  }
+  @media (max-width:540px) {
+    #stage.live #switcher {left:10px}
+    #stage #transport {right:10px}
+    #stage.live #switcher, #stage #transport {top:max(10px, env(safe-area-inset-top))}
+    #stage #tools {bottom:max(14px, env(safe-area-inset-bottom))}
+    #stage #tools.gnc, #stage #tools.model.editing {flex-wrap:wrap; width:min(294px,96%); row-gap:0}
+    #tools.model {--editor-height:98px}
+    #tools.gnc .rule, #tools.model .break {height:0; width:100%}
+    #stage label {margin:0 7px}
+    #stage input {width:85px}
+    #stage .scope input {width:min(85px,calc(50vw - 91px))}
+  }
+  @media (prefers-reduced-motion:reduce) {
+    #stage:not(.live) #switcher button:hover {transform:none; transition:none}
+  }
+</style>
+<main id="stage">
+  <section id="profile">
+    <div id="identity">
+      <img id="portrait" src="../index/public/images/profile_pic.png" alt="Brad Sease">
+      <h1>Brad Sease, PhD</h1>
+      <h2>Aerospace Engineer</h2>
+      <div id="contacts" aria-hidden="true"><div>&#xf0e0;</div><div>&#xf19d;</div><span>&#xf09b;</span><span>&#xf08c;</span>&#xf084;</div>
+    </div>
+    <div id="launch"></div>
+  </section>
+  <canvas hidden></canvas>
+  <nav id="switcher" aria-label="Experiences"></nav>
+  <div hidden id="transport"></div>
+  <div hidden id="tools"></div>
+</main>
+<script>
+// A visual study. Each drawing uses screen coordinates and an illustrative clock.
+const stage = document.querySelector('#stage'), profile = document.querySelector('#profile');
+const nav = document.querySelector('#switcher'), tools = document.querySelector('#tools');
+const transport = document.querySelector('#transport'), canvas = stage.querySelector('canvas');
+const ctx = canvas.getContext('2d'), reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const pi = Math.PI, tau = 2*pi, {sin,cos,abs,min,max,hypot} = Math;
+const blue = '#82b7f5', white = '#e4efff', gold = '#ffcf8e';
+const icons = {
+  home:'<path d="M3 11 12 3l9 8v9h-6v-6H9v6H3Z"/>',
+  gnc:`<g transform="rotate(-34 12 12)"><rect x="9" y="8.5" width="6" height="7" rx="1"/>
+    <path d="M9 12H7m8 0h2M1 9h6v6H1zM17 9h6v6h-6zM4 9v6m16-6v6M10.5 16v1h3v-1"/>
+    <path stroke="${blue}" d="M12 19v2m-2 1h4M4 7a10 10 0 0 1 13-3"/></g>`,
+  scope:`<path d="M7 3q0 5-4 5 4 0 4 5 0-5 4-5-4 0-4-5Z"/>
+    <path stroke="${blue}" d="m3 19 17-14M8 19l9-7"/><path d="M18 16v5m-2.5-2.5h5M14 3h.2M2 15h.1"/>`,
+  model:`<circle cx="12" cy="12" r="7.6"/><path stroke="${blue}" d="M5 11C-5 22 8 18 15 14S26 3 18 7"/>
+    <circle cx="17" cy="13" r="1.3" fill="currentColor"/><path d="M11 4.5Q6 8 10 13"/>`,
+  pause:'<path stroke-width="2.6" d="M9 6v12m6-12v12"/>',
+  play:'<path d="m8 5 11 7-11 7z"/>',
+  sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M5 5l2 2m10 10 2 2M5 19l2-2M17 7l2-2"/>',
+  star:'<path d="M12 2Q13 11 21 12 13 13 12 22 11 13 3 12 11 11 12 2Z"/>',
+  earth:'<circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/>',
+  gain:'<path d="M2 19h4C9 19 8 5 14 5h8m-4-3 4 3-4 3"/>',
+  damping:'<path d="M2 12Q6-5 10 12t6 0 4 0h2"/>',
+  exposure:`<circle cx="12" cy="12" r="9"/><path d="m12 3 5 9m3-5-5 9m5 0H9m3 5-5-9m-3 5 5-9M4 8h11"/>
+    <g transform="rotate(-90 12 12)" stroke-width="2">
+      <circle cx="12" cy="12" r="15" opacity=".22"/>
+      <circle id="shutterArc" cx="12" cy="12" r="15" stroke="var(--blue)" pathLength="100" stroke-dasharray="100" stroke-dashoffset="100"/>
+    </g>`,
+  noise:'<path stroke-width="2.4" d="M4 6h.1M10 4h.1M16 7h.1M20 4h.1M6 12h.1M12 10h.1M20 13h.1M3 18h.1M10 20h.1M14 16h.1M18 19h.1"/>',
+  tilt:'<rect x="7" y="3" width="10" height="18" rx="2" transform="rotate(24 12 12)"/><path d="M3 8q0-4 4-5m14 13q0 4-4 5"/>',
+  station:'<path d="M3 6a8 8 0 0 0 11 11ZM5 21h10M9 18l-2 3m4-4 2 4M9 11l4-4M16 5h6m-3-3v6"/>',
+  satellite:'<g transform="translate(-1 2) scale(.84) rotate(-40 12 12)"><rect x="9" y="8" width="6" height="8" rx="1"/><path d="M9 12H7m8 0h2M1 9h6v6H1zM17 9h6v6h-6z"/></g><path d="M16 5h6m-3-3v6"/>',
+  raan:'<ellipse cx="12" cy="12" rx="10" ry="4"/><path d="M5 20 19 4m-6 1 6-1v6"/><circle cx="8.5" cy="16" r="1.6" fill="currentColor"/>',
+  inclination:'<path d="M2 18h20M3 18 20 5M13 18a10 10 0 0 0-2-6"/><circle cx="3" cy="18" r="1" fill="currentColor"/>',
+  cancel:'<path d="M6 6l12 12M6 18 18 6"/>',
+  trash:'<path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>',
+  confirm:'<path d="m4 12 5 5L20 6"/>',
+  undo:'<path d="M4 9h10a5 5 0 1 1 0 10H9M9 4 4 9l5 5"/>'
+};
+function icon(id) {return `<svg aria-hidden="true" viewBox="0 0 24 24">${icons[id]}</svg>`}
+function button(parent, id, name, click) {
+  const b = document.createElement('button');
+  b.innerHTML = icon(id); b.setAttribute('aria-label',name); b.onclick = click;
+  parent.append(b);
+  return b;
+}
+function rule(parent) {
+  const r = document.createElement('div'); r.className = 'rule'; parent.append(r); return r;
+}
+function slider(id, name, value, change, maximum=100) {
+  const label = document.createElement('label');
+  label.innerHTML = `${icon(id)}<input type="range" aria-label="${name}" max="${maximum}" value="${value}">`;
+  const input = label.querySelector('input');
+  input.oninput = () => {
+    input.style.setProperty('--v',100*input.value/maximum+'%');
+    // A camera setting can take effect at the next shutter boundary.
+    if(change(+input.value)!==false) dirty=true;
+  };
+  input.oninput(); tools.append(label);
+  return input;
+}
+let w, h, clock, scene, paused, last, frame, listeners, dirty;
+const scenes = [
+  {id:'gnc', name:'GNC', create:guidance},
+  {id:'scope', name:'Telescope Imaging', create:telescope},
+  {id:'model', name:'Modeling & Simulation', create:simulation}
+];
+const home = button(nav,'home','Home',()=>show(null)), divider = rule(nav);
+for(const item of scenes) item.button = button(nav,item.id,item.name,()=>show(item));
+const play = button(transport,'pause','Pause',()=>{paused=!paused; playback()});
+function playback() {
+  play.innerHTML=icon(paused?'play':'pause');
+  play.setAttribute('aria-label',paused?'Play':'Pause');
+}
+function listen(target,event,fn) {target.addEventListener(event,fn,{signal:listeners.signal})}
+function show(item) {
+  const prev = nav.querySelector('[aria-pressed=true]');
+  const before = scenes.map(s=>s.button.getBoundingClientRect());
+  cancelAnimationFrame(frame); listeners?.abort(); listeners = new AbortController();
+  scene = null; clock = 0; paused = reduced.matches; playback();
+  tools.replaceChildren(); tools.className = item?.id || '';
+  canvas.removeAttribute('tabindex'); canvas.style.cursor = '';
+  profile.hidden = !!item;
+  transport.hidden = tools.hidden = home.hidden = divider.hidden = canvas.hidden = !item;
+  stage.classList.toggle('live',!!item);
+  (item ? stage : document.querySelector('#launch')).append(nav);
+  for(const [i,s] of scenes.entries()) {
+    s.button.setAttribute('aria-pressed',s===item);
+    if(!reduced.matches && !!prev!==!!item && before[i].width) {
+      const a=before[i], b=s.button.getBoundingClientRect();
+      s.button.animate([{transform:`translate(${a.left-b.left+(a.width-b.width)/2}px,${a.top-b.top+(a.height-b.height)/2}px) scale(${a.height/b.height})`},
+        {transform:'none'}],{duration:340,easing:'cubic-bezier(.22,.72,.24,1)'});
+    }
+  }
+  (item?.button || prev)?.focus({preventScroll:true});
+  if(!item) return;
+  canvas.setAttribute('aria-label',item.name);
+  resize(); scene = item.create(); last = performance.now(); tick(last);
+}
+function resize() {
+  dirty=true;
+  w=stage.clientWidth; h=stage.clientHeight;
+  const d=min(devicePixelRatio,2);
+  canvas.width=w*d; canvas.height=h*d; ctx.setTransform(d,0,0,d,0,0);
+  scene?.resize?.();
+}
+function tick(now) {
+  const elapsed=paused || document.hidden ? 0 : max(0,(now-last)/1000);
+  const dt=min(elapsed,.04);
+  last=now; clock+=dt;
+  const ready=scene.advance ? scene.advance(elapsed) : !paused;
+  if(ready || dirty) {
+    ctx.fillStyle='#080d15'; ctx.fillRect(0,0,w,h);
+    scene.draw(dt); dirty=false;
+  }
+  frame=requestAnimationFrame(tick);
+}
+document.addEventListener('visibilitychange',()=>{last=performance.now()});
+new ResizeObserver(()=>{if(scene) resize()}).observe(stage);
+document.addEventListener('keydown',e=>{if(scene && e.key==='Escape' && !scene.cancel?.()) show(null)});
+show(null);
+
+// Drawing vocabulary
+function generator(seed) {
+  return ()=> ((seed=Math.imul(1664525,seed)+1013904223>>>0)/4294967296);
+}
+function disk(x,y,r,fill,stroke,width=1) {
+  ctx.beginPath(); ctx.arc(x,y,r,0,tau);
+  if(fill) {ctx.fillStyle=fill; ctx.fill()}
+  if(stroke) {ctx.strokeStyle=stroke; ctx.lineWidth=width; ctx.stroke()}
+}
+function line(x,y,X,Y,color,width=1) {
+  ctx.beginPath(); ctx.moveTo(x,y); ctx.lineTo(X,Y);
+  ctx.strokeStyle=color; ctx.lineWidth=width; ctx.stroke();
+}
+function wash(x,y,r,inner,outer='#080d1500') {
+  const g=ctx.createRadialGradient(x,y,0,x,y,r);
+  g.addColorStop(0,inner); g.addColorStop(1,outer); disk(x,y,r,g);
+}
+function background() {
+  const rand=generator(133);
+  wash(w*.46,h*.43,max(w,h)*.64,'#13263d');
+  for(let i=0;i<w*h/2400;i++) {
+    const x=rand()*w,y=rand()*h;
+    disk(x,y,.35+rand()**4,rand()>.9?'#c9e2fa':'#799bc181');
+  }
+}
+function sight(x,y,r,locked) {
+  const color=locked?white:gold;
+  wash(x,y,2*r,locked?'#65afff44':'#ffba672a');
+  disk(x,y,r,null,color,1.2); disk(x,y,2,color);
+  for(let a=0;a<tau;a+=pi/2) line(x+cos(a)*(r-4),y+sin(a)*(r-4),x+cos(a)*(r+6),y+sin(a)*(r+6),color,1.3);
+}
+function point(e) {
+  const b=canvas.getBoundingClientRect(); return [e.clientX-b.left,e.clientY-b.top];
+}
+
+// GNC: single-axis pointing study, close-up artwork in body coordinates.
+function spacecraft() {
+  function part(d,fill,stroke='#a8c8e4',width=1) {
+    const p=new Path2D(d);
+    ctx.fillStyle=fill; ctx.fill(p); ctx.lineWidth=width; ctx.strokeStyle=stroke; ctx.stroke(p);
+  }
+  function box(x,y,a,b,fill) {ctx.fillStyle=fill;ctx.fillRect(x,y,a,b)}
+  for(const side of [-1,1]) {
+    ctx.save(); ctx.scale(side,1);
+    box(43,-9,66,17,'#456481'); box(43,-9,66,5,'#c5dcf2');
+    for(const x of [60,67,86,91]) box(x,-11,3,22,'#101d2e');
+    part('M86 0 107 -34V34Z','#243a54');
+    ctx.transform(1,0,.19*side,1,0,0);
+    for(let n=0;n<3;n++) {
+      const x=102+n*72;
+      box(x,-51,70,106,'#0a1424');
+      const g=ctx.createLinearGradient(x,-50,x+65,50);
+      g.addColorStop(0,side===1?'#366da5':'#2b5387'); g.addColorStop(1,'#112645');
+      box(x,-50,69,100,g);
+      for(let j=1;j<8;j++) line(x+j*8.6,-50,x+j*8.6,50,'#0c203a',1);
+      for(let j=1;j<12;j++) line(x,-50+j*8.33,x+69,-50+j*8.33,j%3?'#709fd878':'#a3c7ed',.8);
+      line(x+34,-50,x+34,50,'#aac9e5',1);
+      ctx.strokeStyle='#96bbdf'; ctx.lineWidth=1.4; ctx.strokeRect(x,-50,69,100);
+      box(x,51,70,2,'#456689');
+    }
+    ctx.restore();
+  }
+  part('M-53 -53 -32 -70 46 -70 61 -52 61 41 40 58 -43 58 -53 41Z','#465f7d');
+  part('M-53 -53 -32 -70 46 -70 29 -53Z','#e5eff6');
+  part('M29 -53 46 -70 61 -52 61 41 29 57Z','#27405f');
+  part('M-53 -53 29 -53 29 45 -53 41Z','#a9c1d8','#f3f8ff',1.8);
+  box(-47,-46,68,76,'#dbe7ee');box(-43,-42,60,66,'#becfdf');
+  for(let i=0;i<8;i++) box(-37,-34+i*4,24,2,'#5c7996');
+  for(let i=0;i<6;i++) line(36+i*4,-40-i*1.7,36+i*4,22-i*1.7,'#7696b9',1.5);
+  for(const x of [-46,20]) for(const y of [-46,28]) disk(x,y,2,'#374e65');
+  part('M-57 6 29 6 63 -11 63 0 29 18 -57 18Z','#835d35','#e4b680');
+  box(-57,6,86,12,'#dab078');
+  for(let i=0;i<9;i++) box(-55+i*10,7,2,10,'#fbe2b3');
+  box(-26,-85,27,21,'#839eb6'); box(-26,-85,27,6,white);
+  line(24,-62,24,-112,'#deeeff',2); disk(24,-112,3,white);
+  disk(4,-18,11,'#20334e','#f1f9ff',3); disk(4,-18,6,'#0a1422','#82b7f5');
+  part('M-34 37 34 37 29 75 -29 75Z','#324965','#d6e6f4',1.5);
+  for(let i=0;i<4;i++) {
+    const y=40+i*9;
+    line(-32,y,32,y,'#afc5d8',4); line(-31,y-1,0,y-1,white,2);
+  }
+  ctx.save(); ctx.translate(0,75); ctx.scale(1,.39);
+  disk(0,0,32,'#0a1523','#dbeaff',4);disk(0,0,24,'#0c2546','#5176a3',3);disk(0,0,15,'#416fa6');
+  ctx.restore();
+}
+function guidance() {
+  let target=2, angle=.48, speed=0, gain, drag, next=6;
+  const modes=['sun','star','earth'].map((id,i)=>button(tools,id,['Sun pointing','Star pointing','Earth pointing'][i],()=>choose(i)));
+  function choose(i) {target=i; dirty=true; next=clock+6; modes.forEach((b,j)=>b.setAttribute('aria-pressed',i===j))}
+  choose(2); rule(tools);
+  slider('gain','Response strength',45,v=>gain=3+v*.29);
+  slider('damping','Damping',40,v=>drag=.65+v*.12);
+  return {draw(dt) {
+    if(clock>=next) choose((target+1)%3);
+    const goal=[-.66,.08,1.02][target];
+    speed+=(gain*(goal-angle)-drag*speed)*dt; angle+=speed*dt;
+    background();
+    const x=w*.46, y=h*.435;
+    const extent=325*abs(cos(angle))+54*abs(sin(angle));
+    const s=min(w/820,h/640,1.64,(y-12)/extent,(tools.offsetTop-y-8)/extent);
+    const r=max(w,h)*1.34, ex=w*.81, ey=h*.66+r;
+    const ocean=ctx.createRadialGradient(ex,ey,r*.78,ex,ey,r+32);
+    for(const [p,c] of [[0,'#0a1321'],[.72,'#112946'],[.9,'#255684'],[.97,'#70b5f3'],[1,'#b4dbff']]) ocean.addColorStop(p,c);
+    ctx.save(); ctx.shadowBlur=26; ctx.shadowColor='#479bfc';
+    disk(ex,ey,r,ocean,'#a5d7ff',1.6); ctx.shadowBlur=0; ctx.clip();
+    for(let i=0;i<10;i++) disk(ex,ey,r-6-i*i*r*.004,null,'#83bcf333');
+    for(let i=-10;i<=10;i++) line(ex+i*r*.105,ey-r,ex+i*r*.047,ey-r*.55,'#83bcf32e');
+    ctx.restore();
+    ctx.save(); ctx.translate(x,y); ctx.scale(s,s);
+    disk(0,0,151,null,'#78a5d746');
+    for(let i=0;i<120;i++) {
+      const a=i*tau/120, len=i%5?4:10;
+      line(cos(a)*154,sin(a)*154,cos(a)*(154+len),sin(a)*(154+len),i%5?'#87b2e349':'#a3cafaac');
+    }
+    ctx.restore();
+    const length=min((w*.91-x)/cos(goal),(tools.offsetTop-y-28)/max(sin(goal),.01),h*.36/max(abs(sin(goal)),.01),max(347*s,h*.32));
+    const X=x+cos(goal)*length,Y=y+sin(goal)*length;
+    ctx.save(); ctx.setLineDash([3,6]); line(x,y,X,Y,'#ffcf8ead'); ctx.restore();
+    ctx.save(); ctx.translate(x,y); ctx.rotate(angle-pi/2);
+    ctx.beginPath(); ctx.moveTo(0,0); ctx.lineTo(-14,length); ctx.lineTo(14,length); ctx.closePath();
+    ctx.fillStyle='#76bbff20'; ctx.fill(); line(0,0,0,length,blue,1.3);
+    ctx.scale(s,s); spacecraft(); ctx.restore();
+    if(target===0) {wash(X,Y,64,'#ffc67490');disk(X,Y,9,gold)}
+    if(target===1) {wash(X,Y,25,'#d2eaffaa'); line(X-11,Y,X+11,Y,white); line(X,Y-11,X,Y+11,white)}
+    sight(X,Y,16,abs(goal-angle)<.015);
+  }};
+}
+
+// Grain stays on the detector. Each completed exposure has one noise sample.
+function detectorNoise() {
+  const tile=document.createElement('canvas');
+  tile.width=tile.height=256;
+  const sensor=tile.getContext('2d'), pixels=sensor.createImageData(256,256);
+  let sample=-1, pattern;
+  return (strength,index)=>{
+    if(!strength) return;
+    if(index!==sample) {
+      sample=index;
+      const rand=generator(101+index);
+      for(let i=0;i<pixels.data.length;i+=4) {
+        const value=rand()+rand()+rand()-1.5;
+        const bright=value>0;
+        pixels.data[i]=pixels.data[i+1]=pixels.data[i+2]=bright?255:0;
+        pixels.data[i+3]=abs(value)*(bright?60:200);
+      }
+      sensor.putImageData(pixels,0,0);
+      pattern=ctx.createPattern(tile,'repeat');
+    }
+    ctx.save();ctx.imageSmoothingEnabled=false;
+    ctx.globalAlpha=strength;ctx.fillStyle=pattern;ctx.fillRect(0,0,w,h);ctx.restore();
+  };
+}
+
+// One optical profile for every unresolved source. A uniform exposure sweeps
+// the same soft core along a segment, with identical edges at both ends.
+function pointSource(x,y,du,dv,brightness,weight=1) {
+  const length=hypot(du,dv);
+  // Spread the signal over the trail so fast pans do not saturate the field.
+  const peak=weight*brightness/Math.sqrt(1+(length/32)**2);
+  const width=1.1+.65*brightness;
+  function layer(diameter,weight) {
+    ctx.globalAlpha=peak*weight;
+    if(length<.75) disk(x-du/2,y-dv/2,diameter/2,'#f2f5fc');
+    else line(x,y,x-du,y-dv,'#f2f5fc',diameter);
+  }
+  if(brightness>.32) layer(width*2.3,.09*min(1,(brightness-.32)/.2));
+  layer(width*1.5,.28);
+  layer(width,.72);
+}
+
+// Approximate pans with up to eight time-weighted segments. Preserve reversals
+// and pauses, but collapse a steady pan (or stationary camera) to one segment.
+function cameraPath(samples) {
+  const path=[samples[0]];
+  function simplify(first,last,depth) {
+    const a=samples[first], b=samples[last];
+    let split, error=1;
+    for(let i=first+1;depth && i<last;i++) {
+      const p=samples[i], f=(p.t-a.t)/(b.t-a.t);
+      const d=hypot(p.x-a.x-f*(b.x-a.x),p.y-a.y-f*(b.y-a.y));
+      if(d>error) {error=d; split=i}
+    }
+    if(split) {
+      simplify(first,split,depth-1);simplify(split,last,depth-1);
+    } else path.push(b);
+  }
+  simplify(0,samples.length-1,3);
+  return path;
+}
+
+// A synthetic exposure. Nothing here depends on a remote star catalog.
+function telescope() {
+  let exposure, noise, px=0, py=0, prev, tiltOn=false;
+  const still=document.createElement('canvas');
+  let cached=false;
+  const grain=detectorNoise();
+  const rand=generator(42);
+  const field=Array.from({length:5300},(_,i)=>{
+    const x=rand(), y=i<2500?rand():.82-x*.72+(rand()+rand()+rand()-1.5)*.28;
+    return [x,y,i<2500?.08+.92*rand()**4:.035+.16*rand()**2];
+  });
+  // Illustrative light curves. A five-magnitude drop reduces flux by 100x.
+  const satellites=[
+    {u:.66,v:.36,vx:.188,vy:-.106,peak:.98,rangeMag:.8,period:17,phase:0},
+    {u:.32,v:.71,vx:-.12,vy:-.066,peak:.76,rangeMag:3.8,period:13,phase:.65},
+    {u:.86,v:.61,vx:.06,vy:.13,peak:.36,rangeMag:3.4,period:9,phase:1.6}
+  ];
+  // Allow sub-pixel travel at the short end and long tracks at the other.
+  slider('exposure','Exposure time',61,v=>{exposure=.001+1.48*(v/100)**3;return false});
+  slider('noise','Sensor noise',36,v=>{noise=v/100;return paused});
+  const arc=tools.querySelector('#shutterArc'), ring=arc.ownerSVGElement;
+  ring.removeAttribute('aria-hidden');
+  ring.setAttribute('role','progressbar');
+  ring.setAttribute('aria-label','Exposure progress');
+  function progress(fraction) {
+    arc.setAttribute('stroke-dashoffset',100*(1-fraction));
+    ring.setAttribute('aria-valuenow',Math.round(100*fraction));
+  }
+  progress(0);
+
+  // Open with a complete exposure ending at t=0. Each subsequent capture
+  // starts at the exact time and camera position where the last one ended.
+  let duration=exposure, samples=[{t:0,x:0,y:0}];
+  let image={start:-duration,end:0,index:0,path:[samples[0],{t:duration,x:0,y:0}]};
+  function advance(elapsed) {
+    if(!elapsed) return false;
+    const last=samples.at(-1);
+    if(last.t===0) duration=exposure;
+    // Below one display interval, slow simulated time instead of skipping tracks.
+    const step=min(elapsed,duration), remaining=duration-last.t;
+    if(step<remaining) {
+      samples.push({t:last.t+step,x:px,y:py});
+      progress((last.t+step)/duration);
+      return false;
+    }
+    const f=remaining/step;
+    const x=last.x+f*(px-last.x), y=last.y+f*(py-last.y);
+    samples.push({t:duration,x,y});
+    image={start:image.end,end:image.end+duration,index:image.index+1,path:cameraPath(samples)};
+    samples=[{t:0,x,y}];
+    // Carry fractional display time over the boundary for a steady cadence.
+    if(step>remaining && exposure===duration) samples.push({t:step-remaining,x:px,y:py});
+    // Sub-refresh captures complete in a single tick; avoid flashing the ring.
+    progress(duration<=elapsed ? 1 : samples.at(-1).t/duration);
+    return true;
+  }
+  const move=(u,v)=>{if(!paused) {px+=u;py+=v}};
+  listen(canvas,'pointermove',e=>{
+    const p=point(e);
+    if(prev) move(.48*(p[0]-prev[0]),.48*(p[1]-prev[1]));
+    prev=p;
+  });
+  for(const ev of ['pointerleave','pointerup','pointercancel']) listen(canvas,ev,()=>prev=null);
+  canvas.tabIndex=0;
+  listen(canvas,'keydown',e=>{
+    const d={ArrowRight:[26,0],ArrowLeft:[-26,0],ArrowUp:[0,26],ArrowDown:[0,-26]}[e.key];
+    if(d) {e.preventDefault(); move(...d)}
+  });
+  if('DeviceOrientationEvent' in window && matchMedia('(pointer: coarse)').matches) {
+    rule(tools);
+    let old;
+    const tilt=button(tools,'tilt','Device tilt',async()=>{
+      try {
+        if(!tiltOn && DeviceOrientationEvent.requestPermission &&
+          await DeviceOrientationEvent.requestPermission()!=='granted') {tilt.disabled=true;return}
+        tiltOn=!tiltOn; old=null; tilt.setAttribute('aria-pressed',tiltOn);
+      } catch {tilt.disabled=true}
+    });
+    listen(window,'deviceorientation',e=>{
+      if(!tiltOn || e.gamma==null || e.beta==null) return;
+      if(old) move((e.gamma-old.gamma)*7,(e.beta-old.beta)*7);
+      old=e;
+    });
+  }
+  return {advance,resize(){cached=false},draw() {
+    const {start,end,path,index}=image;
+    const span=path.at(-1).t;
+    ctx.save();ctx.lineCap='round';
+    function expose(u,v,brightness,vx=0,vy=0) {
+      for(let i=1;i<path.length;i++) {
+        const a=path[i-1], b=path[i], dt=b.t-a.t, weight=dt/span;
+        const x=(((u+vx*(start+b.t))*w+b.x)%w+w)%w;
+        const y=(((v+vy*(start+b.t))*h+b.y)%h+h)%h;
+        const du=vx*w*dt+b.x-a.x, dv=vy*h*dt+b.y-a.y;
+        pointSource(x,y,du,dv,brightness,weight);
+        // Carry the rest of an exposure across a wrapped field edge.
+        const ox=x-du<0?w:x-du>w?-w:0, oy=y-dv<0?h:y-dv>h?-h:0;
+        if(ox) pointSource(x+ox,y,du,dv,brightness,weight);
+        if(oy) pointSource(x,y+oy,du,dv,brightness,weight);
+        if(ox && oy) pointSource(x+ox,y+oy,du,dv,brightness,weight);
+      }
+    }
+    // Cache only the stationary sky. Detector grain and spacecraft keep changing.
+    const stationary=path.length===2 && path[0].x===path[1].x && path[0].y===path[1].y;
+    if(!stationary) cached=false;
+    if(cached) ctx.drawImage(still,0,0,w,h);
+    else {
+      wash(w*.42,h*.57,max(w,h)*.58,'#142742');
+      ctx.globalCompositeOperation='lighter';
+      for(const [u,v,brightness] of field) expose(u,v,brightness);
+      if(stationary) {
+        still.width=canvas.width;still.height=canvas.height;
+        still.getContext('2d').drawImage(canvas,0,0);
+        cached=true;
+      }
+    }
+    ctx.globalCompositeOperation='lighter';
+    for(const {u,v,vx,vy,peak,rangeMag,period,phase} of satellites) {
+      // One flux per exposure keeps both ends equally bright. Grain is applied later.
+      const deltaMag=rangeMag*(1-cos(tau*end/period+phase))/2;
+      const brightness=peak*10**(-.4*deltaMag);
+      expose(u,v,brightness,vx,vy);
+    }
+    ctx.restore();
+    grain(noise,index);
+    for(const sign of [-1,1]) {
+      line(w/2+sign*7,h/2,w/2+sign*20,h/2,'#c4deffab');
+      line(w/2,h/2+sign*7,w/2,h/2+sign*20,'#c4deffab');
+      for(const other of [-1,1]) {
+        const x=w/2+sign*w*.416,y=h/2+other*h*.33;
+        line(x,y,x-18*sign,y,'#c4deff8f'); line(x,y,x,y-18*other,'#c4deff8f');
+      }
+    }
+  }};
+}
+
+// Earth-fixed points use the initial camera axes: east, south, toward the viewer.
+const degree=pi/180;
+function surface(lon,lat) {
+  return [sin(lon)*cos(lat),-sin(lat),cos(lon)*cos(lat)];
+}
+function orbitCamera(yaw,pitch) {
+  const a=cos(yaw), b=sin(yaw), c=cos(pitch), d=sin(pitch);
+  return {
+    project([x,y,z]) {
+      const depth=a*z-b*x;
+      return [a*x+b*z,c*y+d*depth,c*depth-d*y];
+    },
+    unproject([x,y,z]) {
+      const depth=d*y+c*z;
+      return [a*x-b*depth,c*y-d*z,b*x+a*depth];
+    }
+  };
+}
+
+// Hand-drawn longitude/latitude silhouettes sampled once on the sphere.
+function landPoints() {
+  const mask=new Path2D(`
+    M-168 66L-153 71 -136 69 -123 73 -102 73 -88 70 -78 62 -75 69 -60 53 -67 46 -75 41 -81 32 -81 25 -89 30 -97 26 -96 19 -87 21 -84 12 -78 8 -82 7 -96 16 -106 22 -114 29 -124 41 -124 49 -137 59 -149 61 -161 56 -158 62Z
+    M-81 8L-72 12 -60 9 -51 4 -49 -2 -35 -6 -39 -18 -48 -25 -52 -34 -63 -42 -67 -55 -74 -51 -73 -37 -70 -23 -81 -5Z
+    M-73 78L-46 83 -20 79 -23 70 -44 59 -53 68 -58 75Z
+    M-17 15L-15 25 -6 35 10 37 12 32 25 32 34 30 43 12 51 12 42 -1 39 -12 35 -17 35 -25 27 -34 18 -35 12 -19 12 -6 8 4 -4 5 -12 9Z
+    M-9 37L-9 44 -1 44 -5 49 7 54 12 56 5 59 12 66 29 71 41 67 33 61 55 69 67 68 77 73 103 77 123 72 136 72 145 68 165 70 180 66 180 61 160 59 158 51 152 60 141 54 140 44 128 39 130 34 122 38 121 30 110 20 105 22 109 12 103 9 102 3 98 13 92 22 86 21 80 9 75 9 68 23 59 25 50 30 56 23 43 13 35 31 32 37 26 40 23 35 14 43 17 38 12 41 7 44 0 42 -3 36Z
+    M112 -22L115 -34 126 -32 136 -35 146 -39 153 -28 146 -18 143 -11 140 -17 131 -12 122 -17Z
+    M47 -14L50 -13 47 -25 43 -24Z M-7 50L-5 58 0 57 2 51Z M-10 51L-10 55 -6 55 -6 52Z
+    M130 31L140 40 144 45 143 38 134 32Z M95 5L106 -5 114 -8 105 -7Z M108 1L115 7 119 2 115 -4 109 -3Z
+    M130 -3L142 -2 151 -9 140 -7Z M166 -46L177 -37 174 -44Z
+    M-180 -71L-125 -74 -80 -72 -63 -64 -59 -74 -12 -71 33 -69 80 -65 135 -68 165 -76 180 -75 180 -90 -180 -90Z`);
+  const dots=[];
+  ctx.save();ctx.resetTransform();
+  for(let lat=-89;lat<90;lat+=1.5) {
+    const step=1.5/cos(lat*degree);
+    for(let lon=-180;lon<180;lon+=step) {
+      if(ctx.isPointInPath(mask,lon,lat)) dots.push(surface(lon*degree,lat*degree));
+    }
+  }
+  ctx.restore();
+  return dots;
+}
+function globe(r,project,dots) {
+  const g=ctx.createRadialGradient(-.64*r,-.76*r,0,0,0,r*1.3);
+  g.addColorStop(0,'#305a82'); g.addColorStop(.54,'#142e4d');g.addColorStop(1,'#060c17');
+  ctx.save(); ctx.shadowColor='#498fd6'; ctx.shadowBlur=24;
+  disk(0,0,r,g,'#95caff',1.4);ctx.shadowBlur=0;ctx.clip();ctx.scale(r,r);
+  ctx.beginPath();
+  function grid(point,count) {
+    let drawing=false;
+    for(let j=0;j<=count;j++) {
+      const [x,y,z]=project(point(j/count));
+      if(z>=0) {
+        if(drawing) ctx.lineTo(x,y); else ctx.moveTo(x,y);
+      }
+      drawing=z>=0;
+    }
+  }
+  for(let i=-5;i<=5;i++) grid(t=>surface(t*tau,i*pi/12),120);
+  for(let i=0;i<24;i++) grid(t=>surface(i*pi/12,(t-.5)*pi),60);
+  ctx.lineWidth=.8/r;ctx.strokeStyle='#82b7f532';ctx.stroke();
+  ctx.fillStyle='#9cceff';
+  for(const dot of dots) {
+    const [x,y,z]=project(dot);
+    if(z<=0) continue;
+    const size=.014*Math.sqrt(z);
+    ctx.globalAlpha=.68-.16*x-.18*y;
+    ctx.fillRect(x-size/2,y-size/2,size,size);
+  }
+  ctx.restore();
+}
+// View from the equatorial +X direction: east is right, north is up.
+function orbitPoint({raan,inclination,distance},t) {
+  const node=(raan%360)*degree, i=inclination*degree;
+  const x=distance*cos(t), y=distance*sin(t);
+  const depth=x*cos(node)-y*cos(i)*sin(node);
+  return [
+    x*sin(node)+y*cos(i)*cos(node),
+    -y*sin(i),
+    abs(depth)<1e-9 ? 0 : depth
+  ];
+}
+function nearStart(craft,project) {
+  const a=project(orbitPoint(craft,0))[2], b=project(orbitPoint(craft,pi/2))[2];
+  // Face-on orbits have no distinct near half.
+  return hypot(a,b)<1e-9 ? 0 : Math.atan2(b,a)-pi/2;
+}
+const orbitRate=distance=>.18*(1.62/distance)**1.5;
+function simulation() {
+  const dots=landPoints();
+  const surfacePoint=([x,y])=>[x,y,Math.sqrt(max(0,1-x*x-y*y))];
+  const stations=[surfacePoint([.69,-.32])], history=[];
+  const crafts=[{slot:0,raan:40,inclination:42,start:22*degree,distance:1.62}];
+  let placing=false, cursor=[-.46,.27], draft=null, selected=null;
+  let yaw=0, pitch=0, camera=orbitCamera(0,0), gesture=null, r;
+  function rotate(x,y) {
+    yaw=(yaw+x)%tau;
+    pitch=max(-pi/2,min(pi/2,pitch+y));
+    camera=orbitCamera(yaw,pitch);
+    dirty=true;
+  }
+  // Frame the largest possible orbit and the tallest editor once per viewport.
+  function frameView() {
+    const css=getComputedStyle(tools);
+    const bottom=parseFloat(css.bottom)+parseFloat(css.getPropertyValue('--editor-height'));
+    const margin=max(transport.offsetTop+transport.offsetHeight,bottom);
+    r=max(24,(min(w/2,h/2-margin)-28)/1.82);
+  }
+  frameView();
+  // Native hit targets follow the projected spacecraft, including for keyboard users.
+  const targets=Array.from({length:5},(_,slot)=>{
+    const target=document.createElement('button');
+    target.className='spacecraft-target';
+    target.setAttribute('aria-label',`Manage spacecraft ${slot+1}`);
+    target.hidden=true;
+    target.onclick=()=>manage(crafts.find(craft=>craft.slot===slot));
+    canvas.after(target);
+    listeners.signal.addEventListener('abort',()=>target.remove());
+    return target;
+  });
+  const add=button(tools,'station','Place ground station',()=>placement(!placing));
+  const sat=button(tools,'satellite','Add spacecraft',()=>{
+    const n=targets.findIndex((_,slot)=>!crafts.some(craft=>craft.slot===slot));
+    draft={slot:n,raan:[40,146,248,322,76][n],inclination:42,distance:1.62+n*.05};
+    draft.start=nearStart(draft,camera.project)+pi*.24;
+    tools.replaceChildren();
+    tools.classList.add('editing');
+    button(tools,'cancel','Cancel placement',cancel);
+    button(tools,'confirm','Confirm spacecraft',confirm);
+    rule(tools).classList.add('break');
+    for(const key of ['raan','inclination']) {
+      const node=key==='raan';
+      const input=slider(key,node?'RAAN':'Inclination',draft[key],v=>{
+        const offset=draft.start-nearStart(draft,camera.project);
+        draft[key]=v;
+        draft.start=nearStart(draft,camera.project)+offset;
+      },node?360:180);
+      const describe=()=>input.setAttribute('aria-valuetext',`${input.value}°`);
+      describe();
+      input.addEventListener('input',describe);
+    }
+    placement(false);
+  });
+  rule(tools);
+  const undo=button(tools,'undo','Undo last change',()=>{
+    placement(false);
+    history.pop()?.();
+    update();
+  });
+  const builder=[...tools.children];
+  function manage(craft) {
+    if(!craft || draft || placing) return;
+    selected=craft;
+    tools.replaceChildren();
+    const close=button(tools,'cancel','Close spacecraft panel',cancel);
+    rule(tools);
+    button(tools,'trash','Delete spacecraft',()=>{
+      const index=crafts.indexOf(craft);
+      crafts.splice(index,1);
+      history.push(()=>crafts.splice(index,0,craft));
+      selected=null;placement(false);update();
+      undo.focus({preventScroll:true});
+    }).classList.add('remove');
+    dirty=true;
+    close.focus({preventScroll:true});
+  }
+  function cancel() {
+    if(!draft && !placing && !selected) return false;
+    const trigger=selected?targets[selected.slot]:draft?sat:add;
+    draft=selected=null;placement(false);update();
+    (trigger.hidden ? add : trigger).focus({preventScroll:true});
+    return true;
+  }
+  function confirm() {
+    // The preview stays put while the other satellites move. Match its phase at release.
+    draft.start-=clock*orbitRate(draft.distance);
+    crafts.push(draft);history.push(()=>crafts.pop());draft=null;
+    placement(false);update();(sat.disabled?undo:sat).focus({preventScroll:true});
+  }
+  function update() {
+    undo.disabled=!history.length; sat.disabled=crafts.length>=targets.length; add.disabled=stations.length>=8;
+    targets.forEach((target,slot)=>{
+      if(!crafts.some(craft=>craft.slot===slot)) target.hidden=true;
+    });
+  }
+  function placement(on) {
+    placing=on; dirty=true; add.setAttribute('aria-pressed',on);
+    if(!draft && !selected && !tools.contains(add)) {
+      tools.replaceChildren(...builder);
+      tools.classList.remove('editing');
+    }
+    if(on || draft) targets.forEach(target=>target.hidden=true);
+    if(on && hypot(...cursor)>.99) cursor=[-.46,.27];
+    canvas.style.cursor=on?'crosshair':'grab';
+    canvas.setAttribute('aria-label',draft?'Spacecraft starting position. Use arrow keys to move, Enter to confirm.':
+      on?'Ground station placement':'Modeling & Simulation. Use arrow keys to rotate the camera.');
+    canvas.tabIndex=0;
+    if(on || draft) canvas.focus({preventScroll:true});
+  }
+  function place() {
+    if(hypot(...cursor)>.99) return;
+    stations.push(camera.unproject(surfacePoint(cursor)));
+    history.push(()=>stations.pop());placement(false);update();add.focus({preventScroll:true});
+  }
+  function aim(e) {
+    const [x,y]=point(e);cursor=[(x-w/2)/r,(y-h/2)/r];dirty=true;
+  }
+  const hidden=([x,y,z])=>z<0 && hypot(x,y)<1;
+  function moveSpacecraft(x,y,nearest) {
+    for(let i=0;i<360;i++) {
+      const phase=i*degree, p=camera.project(orbitPoint(draft,phase));
+      if(hidden(p)) continue;
+      const d=hypot(p[0]*r+w/2-x,p[1]*r+h/2-y);
+      if(d<nearest) {nearest=d;draft.start=phase}
+    }
+    dirty=true;
+  }
+  listen(canvas,'pointerdown',e=>{
+    if(!e.isPrimary || e.button!==0) return;
+    const [x,y]=point(e);
+    const p=draft && camera.project(orbitPoint(draft,draft.start));
+    const handle=p && !hidden(p) && hypot(p[0]*r+w/2-x,p[1]*r+h/2-y)<=28;
+    gesture={id:e.pointerId,x,y,handle,drag:false};
+    canvas.setPointerCapture(e.pointerId);
+  });
+  function drag(e) {
+    if(!gesture) {if(placing) aim(e);return}
+    if(e.pointerId!==gesture.id) return;
+    const [x,y]=point(e), dx=x-gesture.x, dy=y-gesture.y;
+    if(!gesture.drag && hypot(dx,dy)<5) return;
+    gesture.drag=true;
+    canvas.style.cursor='grabbing';
+    if(gesture.handle && draft) moveSpacecraft(x,y,Infinity);
+    else rotate(dx/r,dy/r);
+    gesture.x=x;gesture.y=y;
+  }
+  function endGesture(e) {
+    if(e.pointerId!==gesture?.id) return;
+    if(e.type==='pointerup') {
+      drag(e);
+      if(!gesture.drag && placing) {aim(e);place()}
+      else if(!gesture.drag && draft && !gesture.handle) moveSpacecraft(...point(e),18);
+    }
+    gesture=null;
+    canvas.style.cursor=placing?'crosshair':'grab';
+  }
+  listen(canvas,'pointermove',drag);
+  for(const event of ['pointerup','pointercancel','lostpointercapture']) listen(canvas,event,endGesture);
+  listen(canvas,'keydown',e=>{
+    const d={ArrowRight:[.05,0],ArrowLeft:[-.05,0],ArrowUp:[0,-.05],ArrowDown:[0,.05]}[e.key];
+    if(d && (e.shiftKey || (!draft && !placing))) {
+      e.preventDefault();rotate(d[0]*2,d[1]*2);return;
+    }
+    if(draft) {
+      if(e.key==='Enter') {e.preventDefault();confirm()}
+      const step={ArrowLeft:-1,ArrowDown:-1,ArrowRight:1,ArrowUp:1}[e.key];
+      if(step) {e.preventDefault();draft.start+=step*pi/60;dirty=true}
+      return;
+    }
+    if(!placing) return;
+    if(e.key==='Enter') {e.preventDefault();place();return}
+    if(d) {
+      e.preventDefault();dirty=true;
+      const next=[cursor[0]+d[0],cursor[1]+d[1]];
+      if(hypot(...next)<.99) cursor=next;
+    }
+  });
+  placement(false);update();
+  const access=([X,Y,Z],[x,y,z])=>X*x+Y*y+Z*z>1;
+  return {cancel,resize:frameView,draw() {
+    background();
+    const visibleStations=stations.map(camera.project).filter(s=>s[2]>=0);
+    ctx.save();ctx.translate(w/2,h/2);
+    globe(r,camera.project,dots);
+    for(const craft of draft?[...crafts,draft]:crafts) {
+      const {start,distance}=craft, preview=craft===draft;
+      const position=t=>orbitPoint(craft,t);
+      const highlighted=preview || craft===selected;
+      ctx.globalAlpha=(draft || selected) && !highlighted ? .35 : 1;
+      for(let i=0;i<420;i++) {
+        const world=position(i*tau/420);
+        const p=camera.project(world), q=camera.project(position((i+1)*tau/420));
+        if(hidden(p) || (p[2]<0 && i%4<2)) continue;
+        const lit=stations.some(s=>access(world,s));
+        line(p[0]*r,p[1]*r,q[0]*r,q[1]*r,lit?gold:p[2]<0?'#6992b78c':highlighted?white:blue,lit?2.8:highlighted?2:1.2);
+      }
+      const t=preview?start:start+clock*orbitRate(distance),p=camera.project(position(t));
+      if(!draft && !placing) {
+        const target=targets[craft.slot];
+        target.hidden=hidden(p);
+        target.style.left=`${w/2+p[0]*r}px`;
+        target.style.top=`${h/2+p[1]*r}px`;
+      }
+      if(hidden(p)) continue;
+      const X=p[0]*r,Y=p[1]*r;
+      for(const s of visibleStations) if(access(p,s)) {
+        ctx.shadowColor=gold;ctx.shadowBlur=8;line(s[0]*r,s[1]*r,X,Y,gold,1.6);ctx.shadowBlur=0;
+      }
+      ctx.save();ctx.translate(X,Y);ctx.rotate(Math.atan2(Y,X));
+      if(highlighted) disk(0,0,26,'#0a1424ce',white,1.5);
+      wash(0,0,28,'#80bbff80');
+      ctx.fillStyle=white;ctx.fillRect(-5,-7,10,14);
+      for(const side of [-1,1]) {
+        line(0,0,side*10,0,white,2);
+        ctx.fillStyle='#5183bd';ctx.fillRect(side*9,-5,side*12,10);
+        ctx.strokeStyle='#d5eaff';ctx.lineWidth=1;ctx.strokeRect(side*9,-5,side*12,10);
+        line(side*15,-5,side*15,5,white);
+      }
+      ctx.restore();
+    }
+    ctx.globalAlpha=1;
+    for(const [x,y] of visibleStations) {
+      wash(x*r,y*r,19,'#ffc37a77'); disk(x*r,y*r,7,'#111a28',gold,1.4);disk(x*r,y*r,3,gold);
+    }
+    if(placing) {
+      disk(0,0,r,'#82b7f516',white,2);
+      if(hypot(...cursor)<1) sight(cursor[0]*r,cursor[1]*r,12,false);
+    }
+    ctx.restore();
+  }};
+}
+</script>
+</html>
