@@ -3,7 +3,7 @@
 
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 
   <meta name="author" content="Brad Sease, PhD">
   <meta name="description" content="Brad Sease&#39;s personal website">
@@ -14,19 +14,21 @@
   <meta name="twitter:description" content="Brad Sease&#39;s personal website" />
 
 
-  <title></title>
+  <title>Brad Sease, PhD · Aerospace Engineer</title>
   <link rel="canonical" href="https://www.bradsease.com/">
   <link rel="stylesheet" href="/css/site.css">
+  <link rel="icon" type="image/png" href="/images/favicon-32x32.png" sizes="32x32">
+  <link rel="icon" type="image/png" href="/images/favicon-16x16.png" sizes="16x16">
 
 </head>
 
-<body class=" ">
-  <main class="wrapper">
-    <div class="content">
+<body class="portfolio-page">
+  <main class="wrapper" id="portfolio">
+    <div class="content" id="profile">
       <section class="container centered">
         <div class="about">
-
-          <div class="avatar"><img src="/images/profile_pic.png" alt="avatar"></div>
+          <div id="identity">
+          <div class="avatar"><img src="/images/profile_pic.png" alt="Brad Sease"></div>
 
           <h1>Brad Sease, PhD</h1>
           <h2>Aerospace Engineer</h2>
@@ -62,13 +64,21 @@
               </a>
             </li>
           </ul>
+          </div>
+          <div id="launch"></div>
         </div>
       </section>
     </div>
+    <div id="viewport" hidden></div>
+    <nav id="experiences" aria-label="Interactive experiences" hidden></nav>
+    <div id="transport" hidden></div>
+    <div id="scene-controls" role="group" aria-label="Scene controls" hidden></div>
+    <p id="scene-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
     <footer class="footer">
       <section class="container">
       </section>
     </footer>
   </main>
+  <script type="module" src="/js/main.js"></script>
 </body>
 </html>

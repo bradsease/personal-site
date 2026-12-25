@@ -4,7 +4,11 @@
 
 Edit the HTML files in `index/public` directly.
 Edit `index/public/css/site.css` to change the appearance.
-There is no build step, package manager, or JavaScript.
+There is no build step or package manager. The homepage progressively enhances with
+local native JavaScript modules; the profile and all contacts work without JavaScript.
+Interactive changes live in `index/public/index.html`, `css/site.css`, and `js/`
+under that same public directory. Regression tests live in repository-level
+`tests/`, not in the deployed tree.
 
 The web server serves this folder. Server and deployment settings are maintained separately.
 
@@ -12,29 +16,33 @@ For a local preview, serve `index/public` with any static web server.
 For example, use Python's built-in HTTP server from that folder.
 This preview server may not reproduce the production custom 404 response.
 
-Site files use paths that start with `/`.
+HTML asset paths start with `/`; JavaScript modules use relative local imports.
 Canonical links still identify `https://www.bradsease.com`.
 Contact links still open their external services.
 No external service is needed to display a page.
 
 ## Dark appearance
 
-The home and error pages use a dark charcoal background, light text, and blue links.
+The homepage uses Twilight violet navy, pale text, and periwinkle highlights.
+The error page retains its dark charcoal background and blue links.
 This is the default on all screens, regardless of the device's colour preference.
-The palette is defined by the custom properties at the start of `@media screen`
-in `index/public/css/site.css`. Keyboard focus has a visible blue outline.
+The palettes are custom properties in `index/public/css/site.css`: the screen
+`:root` retains the error-page palette, and `body.portfolio-page` overrides it
+for the homepage. Focus outlines are periwinkle on home and blue on the error page.
 Print output keeps the existing light browser styling.
 The other two sites are unchanged.
 
 ## Files to keep
 
-- `index.html`: The home page.
-- `404.html`: The error page used for an unknown path.
+- `index.html`: The home page, titled “Brad Sease, PhD · Aerospace Engineer”.
+- `404.html`: The unchanged error page used for an unknown path.
+  Its pre-existing empty document title remains an outstanding issue.
 - `sitemap.xml`: Lists only the home page.
 - `.well-known/keybase.txt`: The existing verification file. Do not change its text.
 - `images/`: The photograph and existing favicon files.
 - `fonts/`: Four unmodified font files.
 - `licenses/`: Notices for the fonts and the adapted layout.
+- `js/`: The interactive shell, independent scene modules, and pinned local Three.js.
 
 Hugo is no longer used to edit or publish this site.
 The unused Tags and Categories folders, empty feed, and error-page menu have been removed.
@@ -68,13 +76,109 @@ The shared tests in `../tests/test_static_sites.py` use only Python's standard l
 From the repository root, run `python3 -B -m unittest discover -s tests -v`.
 The tests are not needed to serve the site.
 
+From the repository root, deterministic scene-model, controls, clock and lifecycle
+tests use Node's built-in test runner, with no installed dependencies:
+
+```sh
+node --test tests/bradsease/*.mjs
+```
+
+On older Node releases that do not detect native `.js` ES modules automatically,
+use this flag (supported by Node 18.20+ and 20.10+):
+
+```sh
+node --experimental-default-type=module --test tests/bradsease/*.mjs
+```
+
+Run just the actual-clock regression suite with
+`node --test tests/bradsease/shell-clock.mjs`. It supplies fake document visibility
+and RAF scheduling; it does not copy the clock implementation or need a browser.
+
 For visual checks, compare the home and error pages.
 Check desktop and phone views, including widths of 768 and 769 pixels.
 Check keyboard focus, icon hover colours, and print output.
 Confirm that page loading requests only files from the site's own server.
 
-## Existing defects
+## Interactive portfolio
 
-These defects were not changed as part of the simplification:
+The approved specification and visual references are in `design/`, outside the
+published directory. All scenes use synthetic data and local assets.
 
-- The home page and error page have empty document titles.
+- `#gnc`: Three.js spacecraft pointing.
+- `#telescope`: Canvas 2D exposure and detector noise; does not load Three.js.
+- `#simulation`: Three.js circular orbits and station access.
+
+`index/public/js/registry.js` is the single ordered navigation registry. Each entry
+has an ID, accessible name, SVG icon, renderer (`three` or `2d`), and dynamic import.
+To disable an experience, remove its registry entry; the others remain independent.
+Missing or failed modules return to the usable profile with a polite nonvisual notice.
+
+The shell owns history, focus, reduced motion, one animation clock, sizing, canvases,
+and renderer lifecycle. Launch pushes one history entry; direct switching replaces
+that entry, and Home, Escape, or Back exits. A direct fragment link receives a local
+home entry only when the current history entry is not already marked by the shell,
+so reloading a scene does not add another entry. A failed launch traverses back to
+that home entry instead of leaving a duplicate home entry. Snapshots survive
+switches only until reload. Escape first offers a scene the chance to cancel placement.
+
+### Scene contract
+
+Each scene exports named `mount({ canvas, renderer, controls, signal, state,
+invalidate, announce, paused })`. `controls` is a DOM flex row; append native
+buttons, icon labels and real range inputs. Buttons need accessible names and
+pressed states. `canvas` is focusable. `renderer` is a `WebGLRenderer` or a 2D
+context, not a factory or wrapper.
+
+Return `resize(width, height, pixelRatio)`, `update(dt)`, `draw()`, `snapshot()`,
+and `dispose()`. Elapsed `dt` is seconds, excludes paused/hidden time and is capped
+at 100 ms after a slow frame. Return a dirty boolean from `update`. Call
+`invalidate()` for input even when paused; the shell schedules a single still
+frame. Optional `setPaused(boolean)` receives playback changes, and optional
+`escape()` returns `true` when a local cancel consumed Escape. The initial pause
+state is passed at mount; reduced motion starts paused. Do not create another
+animation loop. Register event listeners with the supplied AbortSignal; explicitly
+remove sensor listeners and dispose scene-owned GPU resources in `dispose()`.
+Snapshots should contain plain scenario values, never DOM/GPU objects.
+
+Three.js **0.169.0 (r169)** is pinned in `js/vendor/three/three.module.js`, fetched
+from the published `three@0.169.0` package. Its unmodified MIT license is alongside
+it in `js/vendor/three/LICENSE`. `js/shared/three.js` exports the `THREE` namespace
+and renderer/resource helpers. The library is loaded only on first entry to a 3D
+experience. Direct 3D switches reuse one renderer/canvas; returning home or opening
+telescope disposes it and releases the WebGL context. Pixel ratio is capped at 2.
+
+### Reproducible integration checks
+
+From the repository root:
+
+```sh
+python3 -m http.server 8080 --directory bradsease/index/public
+```
+
+Open `http://localhost:8080/` and use this browser regression sequence:
+
+1. In a fresh session with Network recording, open home, then telescope. Neither
+   may request `shared/three.js` or `vendor/three/three.module.js`. Repeat with
+   WebGL 2 disabled: home, contacts and telescope still work; either 3D entry
+   returns safely to the profile. Re-enable WebGL 2 for the remaining checks.
+2. Change GNC gain/damping and telescope exposure/noise; add a station in simulation
+   and rotate its view. Switch between all three, pause each, and verify its
+   settings/scenario/view return rather than resetting. Reload resets these
+   in-memory snapshots, but one Back still returns home after a scene reload.
+3. In GNC, save `window.saved3D = document.querySelector('#viewport canvas:not([hidden])')`
+   in DevTools. Switch GNC ↔ simulation ten times. The visible canvas must remain
+   `saved3D`, only the current controls remain, and no extra canvases accumulate.
+   Return home: `saved3D.isConnected` must be false. Re-enter 3D: its canvas must
+   be new. Repeat this cycle and check for stable renderer resource use.
+4. With Network throttled, rapidly choose GNC → simulation → telescope, then Home
+   or Escape while loading. Only the final choice may mount; no stale controls,
+   canvases or focus changes may appear later. Back exits after direct switches.
+5. Pause, resize and adjust controls: input redraws without resuming animation.
+   Hide the tab for several seconds; returning must not advance by hidden time.
+   Block one scene module in Network and repeat its launch: profile and other
+   scenes remain usable, and failure leaves no duplicate home entry for Back.
+
+Also test Tab/Enter/Escape, reduced motion, 768/769 px, phone landscape and portrait,
+and print while a scene is open (only the profile prints). Physical iOS and Android
+tilt permission and calibration require HTTPS and device verification before release.
+See `design/README.md` for the complete scene-specific release checklist.

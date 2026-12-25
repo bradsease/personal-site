@@ -65,9 +65,15 @@ class StaticSiteTests(unittest.TestCase):
                     elements = Page(file).elements
                     self.assertEqual(sum(tag == "main" for tag, _ in elements), 1)
                     for tag, attrs in elements:
+                        interactive_home = site == "bradsease" and file.name == "index.html"
+                        forbidden = ("base", "iframe", "object", "embed")
+                        if not interactive_home:
+                            forbidden += ("script", "nav", "input")
                         self.assertNotIn(
-                            tag, ("base", "script", "iframe", "object", "embed", "nav", "input")
+                            tag, forbidden
                         )
+                        if tag == "script":
+                            self.assertEqual(attrs, {"type": "module", "src": "/js/main.js"})
                         if "src" in attrs:
                             self.assert_local_file(site, attrs["src"])
                         if tag == "link":
@@ -197,8 +203,51 @@ class StaticSiteTests(unittest.TestCase):
         for site in SITES:
             with self.subTest(site=site):
                 self.assertFalse((public(site).parent / "dev").exists())
-                self.assertEqual(list(public(site).rglob("*.js")), [])
+                if site != "bradsease":
+                    self.assertEqual(list(public(site).rglob("*.js")), [])
+                else:
+                    scripts = list(public(site).rglob("*.js"))
+                    self.assertTrue(scripts)
+                    self.assertTrue(all(p.is_relative_to(public(site) / "js") for p in scripts))
                 self.assertEqual(list(public(site).rglob("package*.json")), [])
+
+    def test_brad_module_boundary_and_local_library(self):
+        base = public("bradsease") / "js"
+        registry = (base / "registry.js").read_text()
+        for scene in ("gnc", "telescope", "simulation"):
+            self.assertIn(f"id: '{scene}'", registry)
+            self.assertIn(f"import('./scenes/{scene}/index.js')", registry)
+        self.assertNotIn("three", (base / "shared" / "controls.js").read_text().lower())
+        main = (base / "main.js").read_text()
+        self.assertIn("import('./shared/three.js')", main)
+        self.assertNotRegex(main, r"import\s+.*from\s+['\"][^'\"]*three")
+        vendor = base / "vendor" / "three"
+        self.assertIn("169", (vendor / "three.module.js").read_text()[:10000])
+        self.assertIn("MIT License", (vendor / "LICENSE").read_text())
+        for path in base.rglob("*.js"):
+            source = path.read_text()
+            # Only import specifiers are checked, not attribution URLs in source comments.
+            specifiers = re.findall(
+                r"(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s*)(['\"])([^'\"]+)\1", source
+            )
+            for _, specifier in specifiers:
+                with self.subTest(module=path, import_path=specifier):
+                    self.assertTrue(specifier.startswith("."), specifier)
+                    target = (path.parent / specifier).resolve()
+                    self.assertTrue(target.is_relative_to(base.resolve()))
+                    self.assertTrue(target.is_file(), str(target))
+
+    def test_brad_shell_accessibility_and_print(self):
+        elements = Page(public("bradsease") / "index.html").elements
+        by_id = {attrs["id"]: (tag, attrs) for tag, attrs in elements if "id" in attrs}
+        self.assertEqual(by_id["experiences"][0], "nav")
+        self.assertEqual(by_id["scene-status"][1]["aria-live"], "polite")
+        self.assertEqual(by_id["scene-controls"][1]["role"], "group")
+        css = (public("bradsease") / "css" / "site.css").read_text()
+        self.assertIn("@media print", css)
+        self.assertIn("#profile[hidden]", css)
+        self.assertIn("prefers-reduced-motion", css)
+        self.assertIn("touch-action: none", css)
 
 
 if __name__ == "__main__":
