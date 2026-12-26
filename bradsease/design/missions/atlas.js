@@ -1,28 +1,41 @@
 import { THREE as T, disposeTree } from '../../shared/three.js';
 import { button } from '../../shared/controls.js';
-import { drag, element, info, overlay, tool } from './common.js';
+import { drag, element, overlay, tool } from './common.js';
 import { missions } from './data.js';
+import { atDay, days, earth, epoch, moon, orbits, position, rad, tau, trajectory } from './orbits.js';
 
-// Orthographic diagram in planet radii. Keep callouts on the near side of
-// their paths. The two geostationary callouts share the same equatorial ring.
-const destinations = {
+// Each view has a single linear scale, an initial camera pose and a clock rate.
+// Label angles are screen layout preferences only, never orbital elements.
+const views = {
   earth: {
-    name: 'Earth', text: 'Four missions sweep across the poles. Farther out, weather satellites and communications relays follow Earth’s rotation.',
-    tracks: {
-      aqua: [1.32, .52, 64, 157], terra: [1.23, .38, 117, 175],
-      goes: [1.66, .42, -9, 171], tdrss: [1.66, .42, -9, 9],
-      ice: [1.28, .24, 108, 8], jpss: [1.39, .76, 67, 9],
-    },
+    name: 'Low Earth', title: 'Low Earth', unit: earth.radius, rate: 110, yaw: 13, pitch: 16,
+    text: 'Five missions trace near-polar paths. Aqua and Aura fly in close formation, while Terra crosses the equator in the morning.',
+    labels: { ice: -146, terra: 142, aqua: -57, aura: -9, jpss: 58 },
+  },
+  geo: {
+    name: 'GEO', title: 'GEO', unit: orbits.goes16.radius, rate: 1600, yaw: -1, pitch: 32,
+    text: 'One orbit takes one turn of Earth. In this Earth-fixed view, GOES East and West hold their longitudes while a relay moves north and south.',
+    labels: { goes17: 136, goes16: 76, tdrss: 20 },
   },
   moon: {
-    name: 'Moon', text: 'A path over both poles brings the entire lunar surface into view as the Moon turns beneath the spacecraft.',
-    tracks: { lro: [1.23, .59, 70, 168] },
+    name: 'Moon', title: 'Moon', unit: moon.radius, rate: 130, yaw: -90, pitch: 11,
+    text: 'LRO’s original mapping orbit passed over both poles only 50 km above the Moon. As the Moon rotated, each pass revealed a new strip of terrain.',
+    labels: { lro: -56 },
   },
   l2: {
-    name: 'Sun–Earth L2', text: 'About 1.5 million kilometers beyond Earth, two infrared observatories circle the second Lagrange point with the Sun and Earth in the same direction.',
-    tracks: { webb: [1.27, .71, 108, 211], roman: [.99, .52, 67, 29] },
+    name: 'L2', title: 'Sun–Earth L2', unit: 1000000, rate: 6, yaw: -49, pitch: 15,
+    text: 'Webb and Roman trace different paths around L2, about 1.5 million km beyond Earth. Drag to explore the rotating Sun–Earth frame.',
+    labels: { webb: -42, roman: 42 },
   },
 };
+const colors = {
+  ice: '#76efff', terra: '#c0adff', aqua: '#84beff', aura: '#ff9fb9', jpss: '#8ef6c7',
+  goes16: '#b0c9ff', goes17: '#b0c9ff', tdrss: '#8ef6c7', lro: '#8ddfff',
+  webb: '#b6acff', roman: '#77e9e5',
+};
+
+// Convert right-handed coordinates to Three's Y-up convention.
+const point = ([x, y, z], unit) => new T.Vector3(x / unit, z / unit, -y / unit);
 
 function planet(isMoon, invalidate) {
   const loader = new T.TextureLoader();
@@ -65,22 +78,6 @@ function planet(isMoon, invalidate) {
   return new T.Mesh(new T.SphereGeometry(1, 96, 64), material);
 }
 
-function pathPoint([major, minor, tilt], degrees) {
-  const a = T.MathUtils.degToRad(degrees), r = T.MathUtils.degToRad(tilt);
-  const x = major * Math.cos(a), y = minor * Math.sin(a);
-  return new T.Vector3(x*Math.cos(r) - y*Math.sin(r), -x*Math.sin(r) - y*Math.cos(r),
-    Math.sqrt(major*major - minor*minor) * Math.sin(a));
-}
-
-function orbit(params) {
-  const points = Array.from({ length: 241 }, (_, i) => pathPoint(params, i * 1.5));
-  const line = new T.Line(new T.BufferGeometry().setFromPoints(points),
-    new T.LineBasicMaterial({ color: 0xb4cfff, transparent: true, depthWrite: false }));
-  const mover = new T.Mesh(new T.SphereGeometry(.012, 12, 8), new T.MeshBasicMaterial());
-  line.add(mover);
-  return line;
-}
-
 export function mount(ctx) {
   const { controls, canvas, state, invalidate, renderer, announce, signal } = ctx;
   const root = overlay(ctx, 'atlas');
@@ -90,7 +87,7 @@ export function mount(ctx) {
   credits.target = '_blank';
   credits.rel = 'noopener';
   const sky = element(root, 'sky');
-  const stars = element(root, "stars");
+  const stars = element(root, 'stars');
   stars.style.cssText = "position:absolute;z-index:-1;width:1px;height:1px";
   stars.style.boxShadow = Array.from({ length: 880 }, (_, i) =>
     `${Math.random()*100}vw ${Math.random()*100}vh ${i%3}px ${i%19 ? 0 : .6}px #d4e5ff${i%4 ? "88" : "ee"}`).join(",");
@@ -99,116 +96,264 @@ export function mount(ctx) {
   const content = element(caption, 'copy');
   const back = tool('All missions here', 'left', () => select(null), '<span>Overview</span>');
   caption.append(back);
+  const timeline = element(caption, 'timeline');
+  timeline.innerHTML = '<label>JPL forecast <span></span><input aria-label="Forecast day" type="range" min="0" step="1"></label>';
+  const slider = timeline.querySelector('input');
+  const date = timeline.querySelector('span');
+  slider.max = days;
+  const earthTag = element(root, 'earth-tag');
+  earthTag.textContent = 'Earth';
+  const l2Tag = element(root, 'l2-tag');
+  l2Tag.textContent = 'L2';
+
   const world = new T.Scene();
   const camera = new T.OrthographicCamera(-1, 1, 1, -1, .1, 30);
   camera.position.z = 10;
-  const earth = planet(false, invalidate), moon = planet(true, invalidate);
-  world.add(earth, moon);
+  const frame = new T.Group();
+  const globe = planet(false, invalidate), lunar = planet(true, invalidate);
   const tracks = new T.Group();
-  world.add(tracks);
+  frame.add(globe, lunar, tracks);
+  world.add(frame);
   const choices = {};
-  let place = state?.place ?? 'earth', selected = state?.selected ?? null;
-  let spin = state?.spin ?? -0.42, pitch = state?.pitch ?? .22, elapsed = state?.elapsed ?? 0;
-  let width, height, labels = [];
+  const clocks = state?.clocks ?? { earth: 0, geo: 0, moon: 0, l2: 0 };
+  const poses = state?.poses ?? {};
+  let place, view, pose, selected, labels, axis;
+  let width, height, cx, cy, scale;
+  let lastDay = -1, scrubbing = false, linksDirty = true;
 
   function emphasize(id) {
-    for (const { key, node, line } of labels) {
-      const hot = key === id || (['goes', 'tdrss'].includes(key) && ['goes', 'tdrss'].includes(id));
-      line.material.color.set(hot ? 0xffca7e : 0xb4cfff);
-      line.material.opacity = hot ? 1 : id ? .23 : .62;
-      line.children[0].material.color.copy(line.material.color);
+    for (const item of labels) {
+      const { key, line, marker, node } = item;
+      const active = key === id;
+      line.material.color.set(active ? '#ffce87' : colors[key]);
+      line.material.opacity = active ? 1 : id ? .25 : .84;
+      line.renderOrder = active ? 2 : 1;
+      marker.material.color.copy(line.material.color);
+      item.leader.style.color = active ? '#ffce87' : colors[key];
+      marker.scale.setScalar((active ? 5.5 : 3.5) / (scale || 1));
       node.setAttribute('aria-pressed', key === selected);
     }
     invalidate();
   }
+
   function select(key) {
     selected = key;
-    const dest = destinations[place];
-    if (key) info(content, key);
-    else content.innerHTML = `<div class="eyebrow">Mission atlas <i></i> 0${labels.length} ${labels.length === 1 ? 'mission' : 'missions'}</div>
-      <h1>${dest.name}</h1><p>${dest.text}</p><div class="hint">Select a mission on the map</div>`;
+    const mission = missions[key];
+    if (mission) {
+      const orbit = orbits[key];
+      const metrics = orbit
+        ? `<div class="metrics">${Math.round(orbit.altitude).toLocaleString('en-US')} km altitude <i></i> ${orbit.inclination}° inclination</div>`
+        : '<div class="metrics distance"></div>';
+      content.innerHTML = `<div class="eyebrow">${mission.orbit} <i></i> ${mission.year}</div>
+        <h1>${mission.name}</h1><h2>${mission.title}</h2><p>${mission.text}</p>${metrics}`;
+    } else {
+      content.innerHTML = `<div class="eyebrow">Mission atlas <i></i> ${labels.length} ${labels.length === 1 ? 'mission' : 'missions'}</div>
+        <h1>${view.title}</h1><p>${view.text}</p>
+        <div class="hint">Nominal orbits · Select a mission</div>`;
+    }
     back.hidden = !key;
-    announce(key ? missions[key].title : dest.name);
+    announce(mission?.title ?? view.title);
     emphasize(key);
   }
+
   function go(next, key = null) {
     place = next;
+    view = views[next];
+    pose = poses[next] ??= { yaw: view.yaw * rad, pitch: view.pitch * rad };
     root.dataset.place = place;
     for (const id in choices) choices[id].setAttribute('aria-pressed', id === place);
-    earth.visible = place !== 'moon';
-    moon.visible = place === 'moon';
-    earth.scale.setScalar(place === 'l2' ? .23 : 1);
-    earth.position.x = place === 'l2' ? -1.29 : 0;
+    timeline.hidden = earthTag.hidden = l2Tag.hidden = place !== 'l2';
+    scrubbing = false;
+    globe.visible = place !== 'moon';
+    lunar.visible = !globe.visible;
+    globe.scale.setScalar(earth.radius / view.unit);
+    globe.position.set(0,0,0);
     disposeTree(tracks);
     tracks.clear();
     dots.replaceChildren();
-    labels = Object.entries(destinations[place].tracks).map(([id, params]) => {
+    labels = Object.entries(view.labels).map(([id, angle]) => {
       const node = button(missions[id].name, `<b></b><span>${missions[id].name}</span>`,
         () => select(id === selected ? null : id));
-      const point = pathPoint(params, params[3]);
-      node.className = point.x < 0 ? 'west' : 'east';
-      node.dataset.id = id;
+      node.style.setProperty('--tint', colors[id]);
       node.onpointerenter = () => emphasize(id);
       node.onpointerleave = () => emphasize(selected);
       dots.append(node);
-      const line = orbit(params);
+      const leader = element(dots, 'leader');
+      const points = trajectory(id).map(v => point(v, view.unit));
+      const line = new T.Line(new T.BufferGeometry().setFromPoints(points),
+        new T.LineBasicMaterial({ transparent: true, depthWrite: false }));
+      const marker = new T.Mesh(new T.SphereGeometry(1, 16, 12), new T.MeshBasicMaterial());
+      line.add(marker);
       tracks.add(line);
-      return { key: id, node, point, line, params };
+      return { key: id, node, leader, points, line, marker, angle: angle * rad };
     });
+    if (place === 'earth' || place === 'moon') {
+      // The equator gives the inclination readout a visible reference plane.
+      const ring = Array.from({ length: 241 }, (_, i) => {
+        const a = tau*i/240;
+        return new T.Vector3(Math.cos(a), 0, Math.sin(a)).multiplyScalar(1.001);
+      });
+      const equator = new T.Line(new T.BufferGeometry().setFromPoints(ring),
+        new T.LineDashedMaterial({ color: 0xffffff, transparent: true, opacity: .45,
+          dashSize: .032, gapSize: .022, depthWrite: false }));
+      equator.computeLineDistances();
+      tracks.add(equator);
+    }
+    if (place === 'l2') {
+      axis = new T.Line(new T.BufferGeometry().setFromPoints([new T.Vector3(-1.6,0,0), new T.Vector3()]),
+        new T.LineDashedMaterial({ color: 0x889cca, dashSize: .027, gapSize: .024 }));
+      axis.computeLineDistances();
+      tracks.add(axis);
+    }
     select(key);
     if (width) resize(width, height);
   }
-  for (const [id, dest] of Object.entries(destinations)) {
-    choices[id] = tool(dest.name, id, () => go(id), id === 'l2' ? 'L2' : dest.name);
+  for (const [id, dest] of Object.entries(views)) {
+    choices[id] = tool(dest.title, id, () => go(id), dest.name);
     controls.append(choices[id]);
   }
-  go(place, selected);
-  drag(ctx, (x, y) => {
-    spin += x * .009;
-    pitch = T.MathUtils.clamp(pitch + y * .009, -1.45, 1.45);
-  });
+  go(state?.place ?? 'earth', state?.selected);
+  slider.addEventListener('input', () => {
+    clocks.l2 = Number(slider.value);
+    invalidate();
+  }, { signal });
+  slider.addEventListener('pointerdown', event => {
+    slider.setPointerCapture(event.pointerId);
+    scrubbing = true;
+  }, { signal });
+  slider.addEventListener('lostpointercapture', () => { scrubbing = false; }, { signal });
+
+
+  function rotate(x, y) {
+    linksDirty = true;
+    pose.yaw += x * .009;
+    pose.pitch = T.MathUtils.clamp(pose.pitch + y * .009, -Math.PI/2, Math.PI/2);
+    invalidate();
+  }
+  drag(ctx, rotate);
   canvas.addEventListener('keydown', e => {
     if (!e.key.startsWith('Arrow')) return;
     e.preventDefault();
-    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') spin += e.key === 'ArrowRight' ? .2 : -.2;
-    else pitch = T.MathUtils.clamp(pitch + (e.key === 'ArrowDown' ? .2 : -.2), -1.45, 1.45);
-    invalidate();
+    if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') rotate(e.key === 'ArrowRight' ? 18 : -18, 0);
+    else rotate(0, e.key === 'ArrowDown' ? 18 : -18);
   }, { signal });
+
   function resize(w,h) {
     width = w; height = h;
-    const narrow = (w <= 760 && h > w) || h > w * 1.04;
-    root.classList.toggle('stacked', narrow);
-    const x = w * (narrow ? .5 : .636);
-    const y = narrow ? (h - 210) * .5 : h * .48;
-    const r = Math.min(narrow ? (w - x - 14) / 1.84 : (w * .286 - 20) / 1.66, (y - 66) / 1.46);
-    const radius = Math.max(38, r);
-    Object.assign(camera, { left: -x/radius, right: (w-x)/radius, top: y/radius, bottom: (y-h)/radius });
+    linksDirty = true;
+    const stacked = (w <= 760 && h > w) || h > w * 1.04;
+    root.classList.toggle('stacked', stacked);
+    cx = w * (stacked ? .5 : .655);
+    const reserve = place === 'l2' ? (h < 670 ? 235 : 302) : (h <= 670 ? 178 : 246);
+    cy = stacked ? (h - reserve) / 2 : h * .48;
+    const halfWidth = (stacked ? w / 2 : w * .31) - 10;
+    const halfHeight = Math.min(cy - 75, h - cy - 94);
+    scale = Math.max(44, Math.min((halfWidth - (stacked ? 18 : 60)) / 1.23, (halfHeight - 19) / 1.24));
+    if (place === 'l2') scale = Math.max(50, Math.min(halfWidth / 1.23, (halfHeight - 15) / 1.13));
+    Object.assign(camera, { left: -cx/scale, right: (w-cx)/scale, top: cy/scale, bottom: (cy-h)/scale });
     camera.updateProjectionMatrix();
-    sky.style.cssText = `left:${x}px;top:${y}px;width:${radius*2}px`;
-    for (const { node, point } of labels) {
-      const px = x + radius*point.x, py = y - radius*point.y;
-      node.style.left = px + 'px';
-      node.style.top = py + 'px';
-      node.classList.remove('inset');
-      const available = point.x < 0 ? px - (narrow ? 4 : w * .34) : w - px;
-      node.classList.toggle('inset', available < node.offsetWidth - 12);
+    sky.style.cssText = `left:${cx}px;top:${cy}px;width:${scale*2*(place === 'geo' ? globe.scale.x : 1)}px`;
+    sky.hidden = place === 'l2';
+    emphasize(selected);
+    for (const item of labels) {
+      const { node, angle } = item;
+      const side = Math.sign(Math.cos(angle));
+      node.className = side < 0 ? 'west' : 'east';
+      const reach = place === 'l2' ? .95 : 1.28;
+      const dx = Math.min(halfWidth - node.offsetWidth + 20, scale*reach*Math.abs(Math.cos(angle)));
+      const dy = Math.min(halfHeight - 9, scale*reach*Math.abs(Math.sin(angle)));
+      item.x = side * dx;
+      item.y = Math.sign(Math.sin(angle)) * dy;
+      node.style.left = (cx + item.x) + 'px';
+      node.style.top = (cy + item.y) + 'px';
     }
   }
+
+  // Callouts identify paths. Keep names stable while the vehicles move.
+  // Geosynchronous slots share a ring, so attach those leaders to vehicles.
+  const projected = new T.Vector3();
+  function link(item) {
+    let dx, dy, nearest = Infinity;
+    const radius = place === 'l2' ? 0 : (lunar.visible ? 1 : globe.scale.x);
+    for (const p of place === 'geo' ? [item.marker.position] : item.points) {
+      projected.copy(p).applyQuaternion(tracks.quaternion).applyQuaternion(frame.quaternion).add(frame.position);
+      const { x,y,z } = projected;
+      if (place !== 'geo' && z < 0 && x*x + y*y < radius*radius) continue;
+      const a = x*scale - item.x, b = -y*scale - item.y;
+      if (a*a + b*b < nearest) {
+        nearest = a*a + b*b;
+        dx = a; dy = b;
+      }
+    }
+    const { style } = item.leader;
+    style.left = (cx + item.x) + 'px';
+    style.top = (cy + item.y) + 'px';
+    style.width = Math.sqrt(nearest) + 'px';
+    style.transform = `rotate(${Math.atan2(dy,dx)}rad)`;
+  }
+
+  function forecast(day) {
+    globe.position.copy(point(atDay('earth', day), view.unit));
+    const path = axis.geometry.attributes.position;
+    path.setXYZ(0, globe.position.x, globe.position.y, globe.position.z);
+    path.needsUpdate = true;
+    const lengths = axis.geometry.attributes.lineDistance;
+    lengths.setX(1, globe.position.length());
+    lengths.needsUpdate = true;
+    const earthCenter = globe.position.clone().applyQuaternion(frame.quaternion).add(frame.position);
+    earthTag.style.left = cx + scale * earthCenter.x + 'px';
+    earthTag.style.top = cy - scale * earthCenter.y + 'px';
+    l2Tag.style.left = cx + scale * frame.position.x + 'px';
+    l2Tag.style.top = cy - scale * frame.position.y + 'px';
+    const index = Math.floor(day);
+    if (index !== lastDay) {
+      lastDay = index;
+      slider.value = index;
+      date.textContent = new Date(epoch + index * 86400000).toLocaleDateString('en-GB',
+        { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
+      slider.setAttribute('aria-valuetext', date.textContent);
+    }
+    if (selected) {
+      const distance = Math.round(Math.hypot(...atDay(selected, day)) / 1000) * 1000;
+      const output = content.querySelector('.distance');
+      const text = distance.toLocaleString('en-US') + ' km from L2';
+      if (output.textContent !== text) output.textContent = text;
+    }
+  }
+
   return {
-    resize, update(dt) { elapsed += dt; spin += .033*dt; return true; },
+    resize,
+    update(dt) {
+      if (place === 'l2' && scrubbing) return false;
+      clocks[place] += dt * view.rate;
+      if (place === 'l2' && clocks.l2 > days) clocks.l2 = 0;
+      return true;
+    },
     draw() {
-      earth.rotation.set(pitch, spin, .16, 'ZXY');
-      moon.rotation.set(pitch, spin - 1.3, 0);
-      labels.forEach(({ line, params }, i) => {
-        line.children[0].position.copy(pathPoint(params, params[3]+42+elapsed*(6+i)));
-      });
+      const t = clocks[place];
+      const l2 = place === 'l2';
+      frame.rotation.set(pose.pitch, pose.yaw, l2 ? 0 : .14, 'ZXY');
+      // Rotate around a point between Earth and L2 to keep both in frame.
+      frame.position.set(l2 ? .42 : 0, 0, 0).applyQuaternion(frame.quaternion);
+      // GEO follows Earth. Rotate the inertial planes and spacecraft together
+      // to keep the two GOES satellites fixed above their operating longitudes.
+      tracks.rotation.y = place === 'geo' ? -tau*t/earth.rotation : 0;
+      globe.rotation.y = place === 'earth' ? tau*t/earth.rotation : 0;
+      lunar.rotation.y = tau*t/moon.rotation;
+      if (l2) forecast(t);
+      for (const item of labels) {
+        const v = l2 ? atDay(item.key,t) : position(orbits[item.key], t);
+        item.marker.position.copy(point(v, view.unit));
+        if (linksDirty || place === 'geo') link(item);
+      }
+      linksDirty = false;
       renderer.render(world, camera);
     },
     escape() { if (!selected) return false; select(null); return true; },
-    snapshot: () => ({ place, selected, spin, pitch, elapsed }),
+    snapshot: () => ({ place, selected, clocks, poses }),
     dispose() {
-      for (const globe of [earth, moon]) {
-        for (const uniform of Object.values(globe.material.uniforms)) uniform.value.dispose?.();
+      for (const body of [globe, lunar]) {
+        for (const uniform of Object.values(body.material.uniforms)) uniform.value.dispose?.();
       }
       disposeTree(world);
     },

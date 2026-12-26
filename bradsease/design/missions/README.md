@@ -1,34 +1,72 @@
-# Mission studies
+# Orbital atlas
 
-Run `python3 bradsease/design/missions/serve.py` from the repository root.
-The preview process listens on all IPv4 interfaces for internal review.
-Stop it with Ctrl+C. Each port opens directly at `#missions`. Home returns to
-the profile and the third button launches that port’s study.
+Run `python3 bradsease/design/missions/serve.py` from the repository root,
+then visit [the preview](http://localhost:8001/). The server listens on all
+IPv4 interfaces for internal review. Stop it with Ctrl+C. It replaces the
+third experience in a temporary copy of the portfolio. The published site
+stays unchanged. The preview needs WebGL 2 and loads all assets locally.
 
-| Port | Study | Interaction |
-| --- | --- | --- |
-| 8001 | Orbit atlas | Choose Earth, Moon or L2. Drag the globe or use the arrow keys. Choose a mission name to highlight its track. Escape returns to the overview first. |
-| 8002 | Spacecraft gallery | Pick a thumbnail, drag to rotate, zoom with the wheel or buttons and switch wireframe on or off. With the canvas focused, use left/right to change missions, up/down to tilt and +/− to zoom. |
-| 8003 | Mission patches | Pick a patch to enlarge it. Use the arrows to browse, or Escape to return to the collection. Each detail links to NASA. |
+Choose Low Earth, GEO, Moon or L2. Drag the scene or use arrow keys with the
+canvas focused to inspect the geometry. Select a name to highlight a path.
+Escape closes the detail first, then returns to the profile. Pause freezes
+the clock while retaining camera controls and the L2 date slider.
 
-The server makes temporary copies of the existing static portfolio, using the
-same navigation, renderer, pause control, history, reduced motion and lifecycle.
-Only the preview copies get a replacement third registry entry and a stylesheet.
-The original site and deployment stay unchanged. Restart the preview to pick up
-changes to the portfolio shell. Reload for changes to the existing study files.
-WebGL 2 is required for the first two studies. The patch collection uses the
-2D renderer and inline SVG illustrations.
+## Earth and Moon
 
-## Content and limits
+Each view uses one linear scale for all distances. Marker sizes and callouts
+are enlarged for legibility. Lines show the orbit planes and moving dots show
+the vehicles. A dashed equator marks the reference plane in the low Earth
+and lunar views. The views run at different accelerated rates.
 
-The studies use short mission labels and descriptions so visitors can identify
-the work. They make no assumptions about Brad’s individual responsibilities.
-The nine entries group GOES-16 and GOES-17 together and treat TDRSS as a network.
-The dates refer to launches, including the range of TDRS launches. Mission
-descriptions and NASA links are in [data.js](data.js).
+The model uses nominal circular orbits and Keplerian periods. Inclination is
+measured from the body's equator. The Earth radius is 6,378.137 km and the
+lunar radius is 1,737.4 km. The examples represent different mission phases.
+They omit precession, altitude decay, eccentricity and station keeping. Initial
+angles and lighting are illustrative. The years in the captions are launch
+dates, including the range of TDRS launches.
 
-The atlas shows orbital families with compressed distances, fixed callouts and
-illustrative motion. It uses no telemetry. The meshes are original approximations
-for recognition, with a representative vehicle for each grouped entry. The patch
-artwork is original and unofficial. The atlas uses locally stored
-[Earth and Moon textures](textures/credits.txt) by Solar System Scope under CC BY 4.0.
+| Mission | Altitude | Inclination | Reference |
+| --- | ---: | ---: | --- |
+| Aqua | 705 km | 98.2° | [NASA spacecraft specifications](https://science.nasa.gov/mission/aqua/about-aqua-spacecraft-and-instruments/) |
+| Aura | 705 km | 98.2° | [NASA Aura](https://science.nasa.gov/mission/aura/about-aura/) |
+| Terra | 705 km | 98.2° | [NASA Terra](https://terra.nasa.gov/about), [orbital drift history](https://ntrs.nasa.gov/citations/20250000522) |
+| JPSS-1 | 824 km | 98.7° | [NASA CLIMCAPS user guide](https://docserver.gesdisc.eosdis.nasa.gov/public/project/Sounder/CLIMCAPS_V2_L2_README.pdf#page=8) |
+| ICESat-2 | 496 km | 92° | [NASA ICESat-2 technical description](https://icesat-2.gsfc.nasa.gov/sites/default/files/page_files/ICESat2_ATL22_ATBD_r002.pdf#page=17) |
+| GOES-16 and GOES-17 | 35,786 km | 0° | [NOAA operational longitudes](https://www.nesdis.noaa.gov/news/geostationary-operational-environmental-satellite-goes-east-and-west-visualization) |
+| TDRSS example | 35,786 km | 7° | [NASA relay inclination range](https://ntrs.nasa.gov/api/citations/20160007352/downloads/20160007352.pdf#page=18) |
+| LRO | 50 km | 90° | [NASA original mapping orbit](https://science.nasa.gov/svs/lro-ground-track/) |
+
+The original [A-Train design](https://assets.science.nasa.gov/content/dam/science/missions/a-train/publications/A-TrainFactSheet.pdf#page=3)
+places Aura about 15 minutes behind Aqua with eight minutes of local time
+separation. Terra's 10:30 descending crossing sets its node relative to
+Aqua's 13:30 ascending crossing. The Earth-fixed GEO view shows the historical
+GOES East and West slots at 75.2° W and 137° W. The two GOES spacecraft share
+one equatorial ring. TDRSS is represented by one inclined relay. The GEO
+lines show instantaneous orbital planes, while the dots move relative to
+the rotating Earth.
+
+## Sun–Earth L2
+
+[forecast.js](forecast.js) contains daily geometric positions from
+[JPL Horizons](https://ssd.jpl.nasa.gov/horizons/app.html), retrieved
+December 26, 2026. These are predictions for February 1, 2027 through
+February 1, 2028, sampled at midnight TDB. This interval lies inside both
+missions' long-range forecasts. The animation interpolates between samples
+and restarts at the first date without connecting the endpoints.
+
+[horizons.py](horizons.py) queries Webb (−170), Roman (−211) and Earth (399)
+relative to the Sun–Earth–Moon barycenter L2 point (SEMB-L2, 32). Each
+sample is rotated into a common frame defined by the heliocentric state of
+the Earth–Moon barycenter (3). X points away from the Sun, Z follows the
+orbital angular momentum, and Y completes the right-handed frame. The
+dashed line connects Earth to L2. The selected telescope reports its distance
+from L2 in this frame. No fixed orbital inclination or circular period is
+assumed for either telescope.
+
+To regenerate the data, run `python3 bradsease/design/missions/horizons.py`
+with Python 3.12+ and network access. Horizons revises its forecasts and
+coverage over time. The preview uses the checked-in snapshot.
+
+Run `node --test tests/bradsease/atlas-orbits.mjs` for geometry and forecast
+checks. See [texture credits](textures/credits.txt) for Solar System Scope
+licensing and [data.js](data.js) for the mission sources.
