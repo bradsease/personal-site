@@ -20,14 +20,26 @@ class Element {
     this.attributes = new Map();
     this.listeners = new Map();
     this.style = {};
+    this.captures = new Set();
   }
   append(...children) { for (const child of children) { child.parent = this; this.children.push(child); } }
   setAttribute(key, value) { this.attributes.set(key, String(value)); }
   getAttribute(key) { return this.attributes.get(key); }
+  removeAttribute(key) { this.attributes.delete(key); }
   addEventListener(type, handler) { this.listeners.set(type, handler); }
   removeEventListener(type) { this.listeners.delete(type); }
   remove() { if (this.parent) this.parent.children = this.parent.children.filter(child => child !== this); }
-  fire(type) { this.listeners.get(type)?.({ target: this }); }
+  focus(options) { document.activeElement = this; this.focusOptions = options; }
+  setPointerCapture(id) { this.captures.add(id); }
+  hasPointerCapture(id) { return this.captures.has(id); }
+  releasePointerCapture(id) { this.captures.delete(id); this.fire('lostpointercapture', { pointerId: id }); }
+  fire(type, extra = {}) {
+    const event = { target: this, pointerId: 1, pointerType: 'mouse', button: 0, buttons: 1, isPrimary: true,
+      clientX: 100, clientY: 100, timeStamp: 0, defaultPrevented: false, propagationStopped: false,
+      preventDefault() { this.defaultPrevented = true; }, stopPropagation() { this.propagationStopped = true; }, ...extra };
+    this.listeners.get(type)?.(event);
+    return event;
+  }
 }
 globalThis.document = { createElement: tag => new Element(tag) };
 function fixture(options = {}) {
@@ -160,7 +172,7 @@ test('Earth reticle is in front of the Earth surface rather than buried inside i
   const f = fixture();
   const earth = f.scene.getObjectByName('gnc-earth');
   const marker = f.scene.getObjectByName('gnc-reticle');
-  const radius = earth.children.find(child => child.isMesh).geometry.parameters.radius;
+  const radius = earth.children.find(child => child.isMesh).geometry.parameters.radius * earth.scale.x;
   assert.ok(marker.position.distanceTo(earth.position) > radius);
   f.module.dispose();
 });
@@ -207,7 +219,7 @@ test('all-axis wing bounds and reticles leave room for viewport edges and contro
   f.module.dispose();
 });
 
-test('command position and dash-distance buffers are reused and only updated on target change', () => {
+test('command position and dash-distance buffers are reused and untouched without target or camera changes', () => {
   const f = fixture();
   const command = f.scene.getObjectByName('gnc-command');
   const position = command.geometry.attributes.position, distances = command.geometry.attributes.lineDistance;
@@ -242,7 +254,7 @@ test('Earth uses a broad smooth globe, a batched fine grid and color-correct fad
     f.module.draw();
     // Intersect camera rays with the actual sphere at viewport center longitude
     // to locate the limb without depending on WebGL pixel rasterization.
-    const sphere = new THREE.Sphere(earth.position, surface.geometry.parameters.radius);
+    const sphere = new THREE.Sphere(earth.position, surface.geometry.parameters.radius * earth.scale.x);
     let firstHit = -1;
     const raycaster = new THREE.Raycaster();
     for (let row = 0; row < 100; row++) {
@@ -274,4 +286,248 @@ test('dispose and abort remove controls/listeners and release geometry/materials
   assert.equal(f.module.update(1), false);
   f.module.draw();
   assert.equal(f.draws, draws);
+});
+
+const physics = saved => { const { view, ...model } = saved; return model; };
+function dragBy(f, dx, dy, pointerType = 'mouse', pointerId = 1) {
+  f.canvas.fire('pointerdown', { pointerType, pointerId, timeStamp: 100 });
+  f.canvas.fire('pointermove', { pointerType, pointerId, clientX: 100 + dx, clientY: 100 + dy, timeStamp: 120 });
+  f.canvas.fire('pointerup', { pointerType, pointerId, clientX: 100 + dx, clientY: 100 + dy, buttons: 0, timeStamp: 140 });
+  f.module.draw();
+}
+function setOrbit(f, yaw, pitch, width, height) {
+  const current = f.module.snapshot().view, scale = Math.PI * 2 / Math.max(360, Math.min(width, height));
+  dragBy(f, -(yaw - current.yaw) / scale, (pitch - current.pitch) / scale);
+}
+
+test('original camera pose, framing and reset remain exact; camera is focusable and named', () => {
+  const f = fixture({ paused: true });
+  assert.deepEqual(f.camera.position.toArray(), [0, 0, 11.1]);
+  assert.deepEqual(f.camera.quaternion.toArray(), [0, 0, 0, 1]);
+  assert.equal(f.camera.view.offsetY, 800 * 0.065);
+  assert.deepEqual(f.module.snapshot().view, { yaw: 0, pitch: 0 });
+  assert.equal(f.canvas.getAttribute('tabindex'), '0');
+  assert.match(f.canvas.getAttribute('aria-label'), /Drag.*arrow keys.*Home.*double-click.*double-tap/);
+  assert.equal(f.canvas.style.cursor, 'grab');
+  assert.equal(f.canvas.style.touchAction, 'none');
+  const cameraBefore = f.camera.matrixWorld.toArray(), projectionBefore = f.camera.projectionMatrix.toArray();
+  dragBy(f, 100, 40);
+  f.canvas.fire('keydown', { key: 'Home' });
+  f.module.draw();
+  assert.deepEqual(f.camera.matrixWorld.toArray(), cameraBefore);
+  assert.deepEqual(f.camera.projectionMatrix.toArray(), projectionBefore);
+  assert.deepEqual(f.announcements, ['Camera view restored']);
+  f.module.dispose();
+});
+
+test('mouse orbit works while paused without changing dynamics, commands, sliders or timer', () => {
+  const f = fixture({ paused: true });
+  const before = f.module.snapshot(), cameraBefore = f.camera.position.toArray();
+  f.canvas.fire('pointerdown', { pointerId: 7 });
+  assert.equal(f.canvas.style.cursor, 'grabbing');
+  assert.equal(f.canvas.hasPointerCapture(7), true);
+  assert.equal(document.activeElement, f.canvas);
+  assert.deepEqual(f.canvas.focusOptions, { preventScroll: true });
+  f.canvas.fire('pointermove', { pointerId: 7, clientX: 220, clientY: 150 });
+  f.module.draw();
+  assert.notDeepEqual(f.camera.position.toArray(), cameraBefore);
+  assert.ok(f.module.snapshot().view.yaw > Math.PI, 'rightward drag decreases azimuth, matching simulation');
+  assert.ok(f.module.snapshot().view.pitch > 0, 'downward drag increases latitude');
+  assert.deepEqual(physics(f.module.snapshot()), physics(before));
+  assert.equal(f.module.update(1), false);
+  f.canvas.fire('pointerup', { pointerId: 7, clientX: 220, clientY: 150, buttons: 0 });
+  assert.equal(f.canvas.style.cursor, 'grab');
+  assert.equal(f.canvas.hasPointerCapture(7), false);
+  f.module.dispose();
+});
+
+test('camera input during playback is independent of model evolution and true 3D lock', () => {
+  const initial = { attitude: D.TARGETS[0].attitude, omega: [0, 0, 0], target: 0 };
+  const f = fixture({ state: initial }), reference = fixture({ state: initial });
+  dragBy(f, -170, 55);
+  for (let i = 0; i < 90; i++) { f.module.update(1 / 60); reference.module.update(1 / 60); }
+  f.module.draw();
+  reference.module.draw();
+  assert.deepEqual(physics(f.module.snapshot()), physics(reference.module.snapshot()));
+  assert.deepEqual(f.announcements, reference.announcements);
+  assert.deepEqual(f.announcements, ['Earth lock']);
+  assert.equal(f.scene.getObjectByName('gnc-reticle').children[5].visible, true);
+  const position = f.camera.position.toArray();
+  f.module.update(0.1);
+  f.module.draw();
+  assert.deepEqual(f.camera.position.toArray(), position, 'controller does not move camera');
+  assert.deepEqual(f.scene.getObjectByName('gnc-reticle').quaternion.toArray(), f.camera.quaternion.toArray());
+  assert.deepEqual(f.scene.getObjectByName('gnc-dial').quaternion.toArray(), f.camera.quaternion.toArray());
+  f.module.dispose();
+  reference.module.dispose();
+});
+
+test('one-finger orbit ignores other pointers; cancellation, capture loss and blur end gestures', () => {
+  const f = fixture({ paused: true });
+  const original = f.module.snapshot();
+  f.canvas.fire('pointerdown', { pointerType: 'touch', pointerId: 3 });
+  f.canvas.fire('pointerdown', { pointerType: 'touch', pointerId: 4, isPrimary: false });
+  f.canvas.fire('pointermove', { pointerType: 'touch', pointerId: 4, clientX: 250 });
+  assert.deepEqual(f.module.snapshot(), original);
+  f.canvas.fire('pointermove', { pointerType: 'touch', pointerId: 3, clientX: 170 });
+  const moved = f.module.snapshot();
+  assert.notDeepEqual(moved.view, original.view);
+  f.canvas.fire('pointercancel', { pointerType: 'touch', pointerId: 3 });
+  assert.equal(f.canvas.hasPointerCapture(3), false);
+  assert.equal(f.canvas.style.cursor, 'grab');
+  f.canvas.fire('pointermove', { pointerType: 'touch', pointerId: 3, clientX: 300 });
+  assert.deepEqual(f.module.snapshot(), moved);
+  for (const cancellation of ['lostpointercapture', 'blur']) {
+    f.canvas.fire('pointerdown', { pointerType: 'touch', pointerId: 5 });
+    f.canvas.fire(cancellation, { pointerId: 5 });
+    assert.equal(f.canvas.captures.size, 0);
+    assert.equal(f.canvas.style.cursor, 'grab');
+  }
+  f.canvas.fire('pointerdown', { button: 2 });
+  f.canvas.fire('pointermove', { clientX: 300 });
+  assert.deepEqual(f.module.snapshot(), moved, 'right mouse button is not an orbit gesture');
+  f.module.dispose();
+});
+
+test('focused arrow keys orbit with full longitude and clamped pitch, without zoom or pan', () => {
+  const f = fixture({ paused: true });
+  const before = physics(f.module.snapshot()), distance = f.camera.position.length();
+  const ignored = f.canvas.fire('keydown', { key: 'ArrowRight', target: getGroup(f, 'gnc-targets').children[0] });
+  assert.equal(ignored.defaultPrevented, false);
+  f.canvas.fire('keydown', { key: 'ArrowRight', ctrlKey: true });
+  assert.deepEqual(f.module.snapshot().view, { yaw: 0, pitch: 0 });
+  for (let i = 0; i < 60; i++) {
+    const event = f.canvas.fire('keydown', { key: 'ArrowRight' });
+    assert.equal(event.defaultPrevented, true);
+    assert.equal(event.propagationStopped, true);
+  }
+  assert.ok(f.module.snapshot().view.yaw >= 0 && f.module.snapshot().view.yaw < Math.PI * 2);
+  for (let i = 0; i < 40; i++) f.canvas.fire('keydown', { key: 'ArrowUp' });
+  near(f.module.snapshot().view.pitch, 80 * Math.PI / 180);
+  near(f.camera.position.length(), distance);
+  assert.ok(new THREE.Vector3(0, 1, 0).applyQuaternion(f.camera.quaternion).y > 0.17, 'camera does not flip');
+  for (let i = 0; i < 80; i++) f.canvas.fire('keydown', { key: 'ArrowDown' });
+  near(f.module.snapshot().view.pitch, -80 * Math.PI / 180);
+  near(f.camera.position.length(), distance);
+  assert.deepEqual(physics(f.module.snapshot()), before);
+  assert.equal(f.canvas.fire('keydown', { key: 'Escape' }).defaultPrevented, false);
+  assert.equal(f.module.escape(), false);
+  f.module.dispose();
+});
+
+test('resize and plain snapshots preserve user orbit; invalid saved views are sanitized', () => {
+  const f = fixture({ paused: true });
+  dragBy(f, 90, -32, 'touch');
+  const saved = JSON.parse(JSON.stringify(f.module.snapshot())), direction = f.camera.position.clone().normalize();
+  f.canvas.fire('pointerdown', { pointerId: 4 });
+  f.module.resize(390, 844, 2);
+  f.module.draw();
+  assert.equal(f.canvas.captures.size, 0, 'resize cancels capture without losing view');
+  assert.deepEqual(f.module.snapshot(), saved);
+  assert.ok(f.camera.position.clone().normalize().distanceTo(direction) < 1e-12);
+  const restored = fixture({ paused: true, state: saved });
+  restored.module.resize(390, 844, 2);
+  restored.module.draw();
+  assert.deepEqual(restored.module.snapshot(), saved);
+  assert.deepEqual(restored.camera.position.toArray(), f.camera.position.toArray());
+  const invalid = fixture({ state: { view: { yaw: Infinity, pitch: -999 } } });
+  assert.equal(invalid.module.snapshot().view.yaw, 0);
+  near(invalid.module.snapshot().view.pitch, -80 * Math.PI / 180);
+  f.module.dispose();
+  restored.module.dispose();
+  invalid.module.dispose();
+});
+
+test('double-click and deliberate double-tap restore only the camera; drag is never a tap', () => {
+  const f = fixture({ paused: true });
+  const before = physics(f.module.snapshot());
+  dragBy(f, 70, 40);
+  f.canvas.fire('dblclick');
+  assert.deepEqual(f.module.snapshot().view, { yaw: 0, pitch: 0 });
+  dragBy(f, -130, -25, 'touch');
+  const tap = (time, id = 8) => {
+    f.canvas.fire('pointerdown', { pointerType: 'touch', pointerId: id, timeStamp: time });
+    f.canvas.fire('pointerup', { pointerType: 'touch', pointerId: id, buttons: 0, timeStamp: time + 70 });
+  };
+  tap(500);
+  assert.notEqual(f.module.snapshot().view.yaw, 0, 'single tap does not reset');
+  tap(700);
+  assert.deepEqual(f.module.snapshot().view, { yaw: 0, pitch: 0 });
+  assert.deepEqual(physics(f.module.snapshot()), before);
+  dragBy(f, 80, 0, 'touch');
+  tap(1000);
+  const view = f.module.snapshot().view;
+  f.canvas.fire('pointerdown', { pointerType: 'touch', pointerId: 8, timeStamp: 1150 });
+  f.canvas.fire('pointercancel', { pointerType: 'touch', pointerId: 8, timeStamp: 1180 });
+  tap(1300);
+  assert.deepEqual(f.module.snapshot().view, view, 'cancelled tap cannot complete a double tap');
+  f.module.dispose();
+});
+
+test('arbitrary orbit views keep spacecraft, distant Earth, stars and world-ray reticles valid', () => {
+  const f = fixture({ paused: true });
+  const earth = f.scene.getObjectByName('gnc-earth');
+  const earthRadius = earth.children.find(child => child.isMesh).geometry.parameters.radius * earth.scale.x;
+  const stars = f.scene.getObjectByName('gnc-stars').geometry.attributes.position;
+  for (const axis of ['X', 'Y', 'Z']) {
+    let positive = false, negative = false;
+    for (let i = 0; i < stars.count; i++) { const value = stars[`get${axis}`](i); positive ||= value > 500; negative ||= value < -500; }
+    assert.ok(positive && negative, `stars cover both ${axis} hemispheres`);
+  }
+  const command = f.scene.getObjectByName('gnc-command'), distances = command.geometry.attributes.lineDistance;
+  const physicsBefore = physics(f.module.snapshot());
+  for (const [width, height] of [[864, 600], [390, 844], [844, 390]]) {
+    f.module.resize(width, height, 2);
+    f.module.draw();
+    const controlsTop = height - (width < 600 ? 124 : 82);
+    assert.ok(earth.position.length() - earthRadius > f.camera.position.length() + 3.4, 'Earth lies outside every camera-to-vehicle segment');
+    for (const degrees of [-80, -40, 0, 40, 80]) for (let yaw = 0; yaw < 360; yaw += 30) {
+      setOrbit(f, yaw * Math.PI / 180, degrees * Math.PI / 180, width, height);
+      for (let index = 0; index < D.TARGETS.length; index++) {
+        getGroup(f, 'gnc-targets').children[index].fire('click');
+        f.module.draw();
+        const marker = f.scene.getObjectByName('gnc-reticle');
+        D.normalize(marker.position.toArray()).forEach((value, i) => near(value, D.TARGETS[index].direction[i]));
+        assert.ok(marker.position.length() > 0.5, 'indicator does not collapse onto the vehicle');
+        assert.equal(command.geometry.attributes.lineDistance, distances);
+        for (const x of [-0.29, 0.29]) for (const y of [-0.29, 0.29]) {
+          const p = new THREE.Vector3(x, y, 0).applyQuaternion(marker.quaternion).add(marker.position).project(f.camera);
+          const pixelY = (1 - p.y) * height / 2;
+          assert.ok(Math.abs(p.x) < 0.97 && pixelY >= 85 - 1e-6 && pixelY <= controlsTop + 1e-6, 'all reticle ticks stay in safe frame');
+        }
+      }
+      const vehicle = f.scene.getObjectByName('gnc-spacecraft');
+      for (const x of [-3.22, 3.22]) for (const y of [-0.74, 0.74]) {
+        const p = new THREE.Vector3(x, y, 0).applyQuaternion(vehicle.quaternion).project(f.camera);
+        const pixelY = (1 - p.y) * height / 2;
+        assert.ok(Math.abs(p.x) < 0.94 && pixelY > 12 && pixelY < controlsTop);
+      }
+    }
+  }
+  assert.deepEqual(physics(f.module.snapshot()).attitude, physicsBefore.attitude);
+  assert.deepEqual(physics(f.module.snapshot()).omega, physicsBefore.omega);
+  assert.equal(f.module.snapshot().time, physicsBefore.time);
+  f.module.dispose();
+});
+
+test('abort during captured drag removes canvas handlers and restores shared canvas properties', () => {
+  const f = fixture({ paused: true });
+  f.canvas.fire('pointerdown', { pointerId: 12 });
+  f.canvas.fire('pointermove', { pointerId: 12, clientX: 180 });
+  const before = f.module.snapshot();
+  f.abort.abort();
+  assert.equal(f.canvas.captures.size, 0);
+  assert.equal(f.canvas.listeners.size, 0);
+  assert.equal(f.canvas.style.cursor, undefined);
+  assert.equal(f.canvas.style.touchAction, undefined);
+  assert.equal(f.canvas.getAttribute('aria-label'), undefined);
+  assert.equal(f.canvas.getAttribute('tabindex'), undefined);
+  f.canvas.fire('pointermove', { pointerId: 12, clientX: 300 });
+  f.canvas.fire('keydown', { key: 'Home' });
+  f.module.resize(1000, 600, 1);
+  assert.deepEqual(f.module.snapshot(), before);
+  f.module.dispose();
+  const next = fixture({ paused: true });
+  assert.deepEqual(next.module.snapshot().view, { yaw: 0, pitch: 0 }, 'another mount inherits no camera handlers or state');
+  next.module.dispose();
 });

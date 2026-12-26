@@ -14,10 +14,23 @@ const svg = name => `<svg viewBox="0 0 24 24" aria-hidden="true" width="24" heig
 export function mount({ canvas, renderer, controls, signal, state, invalidate = () => {}, announce = () => {}, paused = false }) {
   const model = createModel(state);
   const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(43, 1, 0.1, 240);
+  const camera = new THREE.PerspectiveCamera(43, 1, 0.1, 5000);
   const resources = new Set();
   const disposers = [];
-  let disposed = false, isPaused = Boolean(paused), width = 1, height = 1;
+  let disposed = false, isPaused = Boolean(paused), width = 1, height = 1, cameraDistance = 11.1;
+  const turn = Math.PI * 2, pitchLimit = 80 * Math.PI / 180;
+  const wrap = angle => angle >= 0 && angle < turn ? angle : ((angle % turn) + turn) % turn;
+  const clampPitch = angle => Math.max(-pitchLimit, Math.min(pitchLimit, angle));
+  const view = {
+    yaw: Number.isFinite(state?.view?.yaw) ? wrap(state.view.yaw) : 0,
+    pitch: Number.isFinite(state?.view?.pitch) ? clampPitch(state.view.pitch) : 0,
+  };
+  let viewRevision = 0, renderedView = -1, renderedDistance = NaN;
+  let drag = null, lastTap = null;
+  const canvasState = {
+    label: canvas.getAttribute('aria-label'), tabindex: canvas.getAttribute('tabindex'),
+    cursor: canvas.style.cursor, touchAction: canvas.style.touchAction,
+  };
   const own = value => { resources.add(value); return value; };
   const material = (color, extra = {}) => own(new THREE.MeshPhongMaterial({ color, flatShading: true, shininess: 20, ...extra }));
   const lineMaterial = (color, opacity = 1) => own(new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity }));
@@ -131,7 +144,9 @@ export function mount({ canvas, renderer, controls, signal, state, invalidate = 
   const earth = new THREE.Group();
   earth.name = 'gnc-earth';
   const earthRadius = 63.5;
-  earth.position.set(14, -65, 0);
+  const earthDistanceScale = 16;
+  earth.scale.setScalar(earthDistanceScale);
+  earth.position.set(14 * earthDistanceScale, -65 * earthDistanceScale, 0);
   earth.rotation.set(-0.8, 0, -0.18);
   scene.add(earth);
   const earthGeometry = own(new THREE.SphereGeometry(earthRadius, 256, 128));
@@ -159,10 +174,12 @@ export function mount({ canvas, renderer, controls, signal, state, invalidate = 
   }
   earth.add(new THREE.LineSegments(own(new THREE.BufferGeometry().setFromPoints(gridPoints)), earthGrid));
   const atmosphere = own(new THREE.ShaderMaterial({
-    uniforms: { color: { value: new THREE.Color(C.focus) }, radius: { value: earthRadius } },
+    uniforms: { color: { value: new THREE.Color(C.focus) }, radius: { value: earthRadius * earthDistanceScale },
+      distanceScale: { value: earthDistanceScale } },
     vertexShader: 'varying vec3 p; varying vec3 center; void main(){ vec4 v=modelViewMatrix*vec4(position,1.); p=v.xyz; center=(modelViewMatrix*vec4(0.,0.,0.,1.)).xyz; gl_Position=projectionMatrix*v; }',
-    fragmentShader: `uniform vec3 color; uniform float radius; varying vec3 p; varying vec3 center;
+    fragmentShader: `uniform vec3 color; uniform float radius; uniform float distanceScale; varying vec3 p; varying vec3 center;
       void main(){ float edge=length(cross(normalize(p),center))-radius;
+        edge/=distanceScale;
         float a=.8*exp(-pow(edge/.075,2.))+.34*exp(-pow(edge/.38,2.));
         gl_FragColor=vec4(color,min(.95,a));
         #include <tonemapping_fragment>
@@ -179,10 +196,15 @@ export function mount({ canvas, renderer, controls, signal, state, invalidate = 
   let seed = 7349;
   const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
   const stars = [];
-  for (let i = 0; i < 220; i++) stars.push((random() - 0.5) * 65, (random() - 0.3) * 40, -25 - random() * 25);
+  for (let i = 0; i < 1800; i++) {
+    const y = random() * 2 - 1, longitude = random() * turn, radius = Math.sqrt(1 - y * y);
+    stars.push(3500 * radius * Math.cos(longitude), 3500 * y, 3500 * radius * Math.sin(longitude));
+  }
   const starGeometry = own(new THREE.BufferGeometry());
   starGeometry.setAttribute('position', new THREE.Float32BufferAttribute(stars, 3));
-  scene.add(new THREE.Points(starGeometry, own(new THREE.PointsMaterial({ color: C.pale, size: 0.035, transparent: true, opacity: 0.6, sizeAttenuation: true }))));
+  const starField = new THREE.Points(starGeometry, own(new THREE.PointsMaterial({ color: C.pale, size: 2.4, transparent: true, opacity: 0.6, sizeAttenuation: true })));
+  starField.name = 'gnc-stars';
+  scene.add(starField);
 
   const commandMaterial = own(new THREE.LineDashedMaterial({ color: C.amber, dashSize: 0.065, gapSize: 0.09, transparent: true, opacity: 0.75 }));
   const command = line([[0, 0, 0], [0, 0, 1]], commandMaterial);
@@ -221,6 +243,7 @@ export function mount({ canvas, renderer, controls, signal, state, invalidate = 
   const sunSymbol = line(Array.from({ length: 33 }, (_, i) => [Math.cos(i / 32 * Math.PI * 2) * 0.07, Math.sin(i / 32 * Math.PI * 2) * 0.07, 0]), reticleMaterial, targetSymbol);
   const starSymbol = line([[0, 0.1, 0], [0.025, 0.025, 0], [0.1, 0, 0], [0.025, -0.025, 0], [0, -0.1, 0], [-0.025, -0.025, 0], [-0.1, 0, 0], [-0.025, 0.025, 0], [0, 0.1, 0]], reticleMaterial, targetSymbol);
   const dial = new THREE.Group();
+  dial.name = 'gnc-dial';
   scene.add(dial);
   const dialMaterial = lineMaterial(C.focus, 0.18);
   line(Array.from({ length: 97 }, (_, i) => [Math.cos(i / 96 * Math.PI * 2) * 1.85, Math.sin(i / 96 * Math.PI * 2) * 1.85, 0]), dialMaterial, dial);
@@ -285,9 +308,103 @@ export function mount({ canvas, renderer, controls, signal, state, invalidate = 
     buttons.forEach((button, index) => button.setAttribute('aria-pressed', String(model.target === index)));
   }
   syncControls();
-  canvas.setAttribute('aria-label', 'Three-dimensional spacecraft pointing. Use the Earth, Sun and star buttons to command a maneuver; adjust response strength and damping.');
+  canvas.setAttribute('aria-label', 'Three-dimensional spacecraft pointing. Drag or use arrow keys to orbit the camera. Home, double-click or double-tap restores the original view. Use the Earth, Sun and star buttons to command a maneuver; adjust response strength and damping.');
+  canvas.setAttribute('tabindex', '0');
+  canvas.style.cursor = 'grab';
+  canvas.style.touchAction = 'none';
+
+  function applyCamera() {
+    const horizontal = cameraDistance * Math.cos(view.pitch);
+    camera.position.set(horizontal * Math.sin(view.yaw), cameraDistance * Math.sin(view.pitch), horizontal * Math.cos(view.yaw));
+    camera.lookAt(0, 0, 0);
+    camera.updateMatrixWorld(true);
+    viewRevision++;
+    invalidate();
+  }
+  function orbit(dx, dy) {
+    view.yaw = wrap(view.yaw + dx);
+    view.pitch = clampPitch(view.pitch + dy);
+    applyCamera();
+  }
+  function resetView() {
+    cancelGesture();
+    view.yaw = 0;
+    view.pitch = 0;
+    lastTap = null;
+    applyCamera();
+    announce('Camera view restored');
+  }
+  function releasePointer(id) {
+    try {
+      if (canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture(id);
+    } catch { /* The browser may already have released an aborted pointer. */ }
+  }
+  function cancelGesture() {
+    const id = drag?.id;
+    drag = null;
+    lastTap = null;
+    canvas.style.cursor = 'grab';
+    if (id != null) releasePointer(id);
+  }
+  function finishPointer(event, cancelled = false) {
+    if (!drag || event.pointerId !== drag.id) return;
+    if (!cancelled) movePointer(event, true);
+    const ended = drag;
+    drag = null;
+    canvas.style.cursor = 'grab';
+    if (!cancelled && !ended.moved && ended.type === 'touch' && event.timeStamp - ended.time <= 320) {
+      if (lastTap && event.timeStamp - lastTap.time < 350
+        && Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) < 24) resetView();
+      else lastTap = { time: event.timeStamp, x: event.clientX, y: event.clientY };
+    } else lastTap = null;
+    releasePointer(ended.id);
+  }
+  listen(canvas, 'pointerdown', event => {
+    if (disposed || drag || event.isPrimary === false || (event.button != null && event.button !== 0)) return;
+    event.preventDefault();
+    canvas.focus({ preventScroll: true });
+    drag = { id: event.pointerId, type: event.pointerType, x: event.clientX, y: event.clientY,
+      startX: event.clientX, startY: event.clientY, moved: false, time: event.timeStamp };
+    canvas.style.cursor = 'grabbing';
+    try { canvas.setPointerCapture(event.pointerId); } catch { cancelGesture(); }
+  });
+  function movePointer(event, final = false) {
+    if (!drag || event.pointerId !== drag.id) return;
+    if (!final && drag.type === 'mouse' && event.buttons === 0) { finishPointer(event, true); return; }
+    event.preventDefault();
+    if (!drag.moved && Math.hypot(event.clientX - drag.startX, event.clientY - drag.startY) < 4) return;
+    drag.moved = true;
+    lastTap = null;
+    if (event.clientX === drag.x && event.clientY === drag.y) return;
+    const scale = turn / Math.max(360, Math.min(width, height));
+    orbit(-(event.clientX - drag.x) * scale, (event.clientY - drag.y) * scale);
+    drag.x = event.clientX;
+    drag.y = event.clientY;
+  }
+  listen(canvas, 'pointermove', movePointer);
+  listen(canvas, 'pointerup', event => finishPointer(event));
+  listen(canvas, 'pointercancel', event => finishPointer(event, true));
+  listen(canvas, 'lostpointercapture', event => finishPointer(event, true));
+  listen(canvas, 'blur', cancelGesture);
+  listen(canvas, 'dblclick', event => {
+    if (event.button != null && event.button !== 0) return;
+    event.preventDefault();
+    resetView();
+  });
+  listen(canvas, 'keydown', event => {
+    if (event.target !== canvas || event.altKey || event.ctrlKey || event.metaKey) return;
+    const step = Math.PI / 24 * (event.shiftKey ? 2 : 1);
+    const arrows = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, step], ArrowDown: [0, -step] };
+    if (event.key !== 'Home' && !arrows[event.key]) return;
+    event.preventDefault();
+    event.stopPropagation();
+    if (event.key === 'Home') resetView();
+    else orbit(...arrows[event.key]);
+  });
 
   function resize(w, h) {
+    if (disposed) return;
+    cancelGesture();
     width = Math.max(1, w);
     height = Math.max(1, h);
     camera.aspect = width / height;
@@ -295,26 +412,51 @@ export function mount({ canvas, renderer, controls, signal, state, invalidate = 
     // This keeps the camera fixed throughout arbitrary three-axis maneuvers.
     const radius = 3.4, tangent = Math.tan(43 * Math.PI / 360);
     const compact = height < 500;
-    const distance = Math.max(compact ? 12.4 : 11.1, Math.hypot(radius, radius / (tangent * camera.aspect * 0.89)));
-    camera.position.set(0, 0, distance);
-    camera.lookAt(0, 0, 0);
+    cameraDistance = Math.max(compact ? 12.4 : 11.1, Math.hypot(radius, radius / (tangent * camera.aspect * 0.89)));
+    // Homothety about the original camera preserves the original limb exactly,
+    // but moves the entire Earth beyond every camera/spacecraft sight line.
+    // It stays world-fixed while orbiting, giving the distant globe real parallax.
+    earth.position.set(14 * earthDistanceScale, -65 * earthDistanceScale, cameraDistance * (1 - earthDistanceScale));
     camera.setViewOffset(width, height, 0, height * (compact ? 0.1 : 0.065), width, height);
     camera.updateProjectionMatrix();
-    invalidate();
+    applyCamera();
+  }
+  function indicatorDistance() {
+    const direction = vector(TARGETS[model.target].direction).applyQuaternion(camera.quaternion.clone().invert());
+    const projection = camera.projectionMatrix.elements;
+    const xCenter = -projection[8], yCenter = -projection[9];
+    const top = Math.min(86, height * 0.22);
+    const bottom = height - (width < 600 ? 124 : 82);
+    const limits = [
+      [projection[0] * direction.x, 1 - 28 / width - xCenter, projection[0]],
+      [-projection[0] * direction.x, xCenter + 1 - 28 / width, projection[0]],
+      [projection[5] * direction.y, 1 - 2 * top / height - yCenter, projection[5]],
+      [-projection[5] * direction.y, yCenter - 1 + 2 * bottom / height, projection[5]],
+    ];
+    let distance = model.target === 0 ? 3.8 : 4.4;
+    for (const [component, margin, focal] of limits) {
+      const coefficient = component + margin * direction.z;
+      if (coefficient > 0) distance = Math.min(distance, (margin * cameraDistance - focal * 0.29) / coefficient);
+    }
+    return Math.max(0, distance);
   }
   function draw() {
     if (disposed) return;
     vehicle.quaternion.fromArray(model.attitude);
-    if (renderedTarget !== model.target) {
-      const distance = model.target === 0 ? 3.8 : 4.4;
-      const end = TARGETS[model.target].direction.map(value => value * distance);
-      command.geometry.attributes.position.setXYZ(1, ...end);
-      command.geometry.attributes.position.needsUpdate = true;
-      commandDistances.setX(1, distance);
-      commandDistances.needsUpdate = true;
-      command.geometry.computeBoundingSphere();
-      reticle.position.set(...end);
-      renderedTarget = model.target;
+    if (renderedTarget !== model.target || renderedView !== viewRevision) {
+      const distance = indicatorDistance();
+      if (renderedTarget !== model.target || Math.abs(distance - renderedDistance) > 1e-9) {
+        const end = TARGETS[model.target].direction.map(value => value * distance);
+        command.geometry.attributes.position.setXYZ(1, ...end);
+        command.geometry.attributes.position.needsUpdate = true;
+        commandDistances.setX(1, distance);
+        commandDistances.needsUpdate = true;
+        command.geometry.computeBoundingSphere();
+        reticle.position.set(...end);
+        renderedTarget = model.target;
+        renderedDistance = distance;
+      }
+      renderedView = viewRevision;
     }
     // The physical boresight and command are both world-space geometry and
     // pass through exactly the same PerspectiveCamera and depth buffer.
@@ -341,6 +483,14 @@ export function mount({ canvas, renderer, controls, signal, state, invalidate = 
     if (disposed) return;
     disposed = true;
     for (const remove of disposers) remove();
+    if (drag) { const id = drag.id; drag = null; releasePointer(id); }
+    lastTap = null;
+    for (const [attribute, value] of [['aria-label', canvasState.label], ['tabindex', canvasState.tabindex]]) {
+      if (value == null) canvas.removeAttribute(attribute);
+      else canvas.setAttribute(attribute, value);
+    }
+    canvas.style.cursor = canvasState.cursor;
+    canvas.style.touchAction = canvasState.touchAction;
     for (const resource of resources) resource.dispose();
     style.remove();
     targetControls.remove();
@@ -356,7 +506,7 @@ export function mount({ canvas, renderer, controls, signal, state, invalidate = 
       return advance(model, dt, () => syncControls(), index => announce(`${TARGETS[index].name} lock`));
     },
     draw,
-    snapshot: () => modelSnapshot(model),
+    snapshot: () => ({ ...modelSnapshot(model), view: { ...view } }),
     setPaused(value) { isPaused = Boolean(value); },
     escape: () => false,
     dispose,
