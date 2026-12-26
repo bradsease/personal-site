@@ -26,22 +26,22 @@ export const missions = {
     url: 'https://www.nesdis.noaa.gov/news/geostationary-operational-environmental-satellite-goes-east-and-west-visualization',
   },
   aura: {
-    name: 'Aura', title: 'Earth Observing System · Aura', year: '2004', orbit: 'Low Earth orbit',
+    name: 'Aura', title: 'Earth Observing System · Aura', year: '2004', orbit: 'LEO',
     text: 'Aura measured ozone and trace gases to track air pollution and changes in the protective ozone layer.',
     url: 'https://science.nasa.gov/mission/aura/about-aura/',
   },
   jpss: {
-    name: 'JPSS-1', title: 'Joint Polar Satellite System · NOAA-20', year: '2017', orbit: 'Low Earth orbit',
+    name: 'JPSS-1', title: 'Joint Polar Satellite System · NOAA-20', year: '2017', orbit: 'LEO',
     text: 'NOAA-20 measures atmospheric temperature and moisture on each pass to improve weather forecasts.',
     url: 'https://www.nasa.gov/news-release/nasa-launches-noaa-weather-satellite-aboard-united-launch-alliance-rocket-to-improve-forecasts/',
   },
   aqua: {
-    name: 'Aqua', title: 'Earth Observing System · Aqua', year: '2002', orbit: 'Low Earth orbit',
+    name: 'Aqua', title: 'Earth Observing System · Aqua', year: '2002', orbit: 'LEO',
     text: 'Aqua follows water through the Earth system, from evaporation over warm oceans to clouds, rain, snow and sea ice.',
     url: 'https://science.nasa.gov/mission/aqua/',
   },
   terra: {
-    name: 'Terra', title: 'Earth Observing System · Terra', year: '1999', orbit: 'Low Earth orbit',
+    name: 'Terra', title: 'Earth Observing System · Terra', year: '1999', orbit: 'LEO',
     text: 'Five instruments aboard Terra measure how land, oceans and the atmosphere interact, recording changes from seasonal vegetation to spreading wildfires.',
     url: 'https://science.nasa.gov/kids/earth/mission-terra/',
   },
@@ -51,7 +51,7 @@ export const missions = {
     url: 'https://science.nasa.gov/mission/lro/',
   },
   ice: {
-    name: 'ICESat-2', title: 'Ice, Cloud, and Land Elevation Satellite 2', year: '2018', orbit: 'Low Earth orbit',
+    name: 'ICESat-2', title: 'Ice, Cloud, and Land Elevation Satellite 2', year: '2018', orbit: 'LEO',
     text: 'By timing the return of green laser pulses, ICESat-2 measures the height of ice sheets, sea ice and forest canopies.',
     url: 'https://science.nasa.gov/mission/icesat-2/',
   },

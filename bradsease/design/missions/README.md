@@ -6,16 +6,17 @@ IPv4 interfaces for internal review. Stop it with Ctrl+C. It replaces the
 third experience in a temporary copy of the portfolio. The published site
 stays unchanged. The preview needs WebGL 2 and loads all assets locally.
 
-Choose Low Earth, GEO, Moon or L2. Drag the scene or use arrow keys with the
+Choose LEO, GEO, Moon or L2. Drag the scene or use arrow keys with the
 canvas focused to inspect the geometry. Select a name to highlight a path.
 Escape closes the detail first, then returns to the profile. Pause freezes
-the clock while retaining camera controls and the L2 date slider.
+the clock while keeping camera controls available. The L2 forecast date
+advances automatically during playback.
 
 ## Earth and Moon
 
 Each view uses one linear scale for all distances. Marker sizes and callouts
 are enlarged for legibility. Lines show the orbit planes and moving dots show
-the vehicles. A dashed equator marks the reference plane in the low Earth
+the vehicles. A dashed equator marks the reference plane in the LEO
 and lunar views. The views run at different accelerated rates.
 
 The model uses nominal circular orbits and Keplerian periods. Inclination is

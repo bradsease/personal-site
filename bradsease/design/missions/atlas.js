@@ -8,7 +8,7 @@ import { atDay, days, earth, epoch, moon, orbits, position, rad, tau, trajectory
 // Label angles are screen layout preferences only, never orbital elements.
 const views = {
   earth: {
-    name: 'Low Earth', title: 'Low Earth', unit: earth.radius, rate: 110, yaw: 13, pitch: 16,
+    name: 'LEO', title: 'LEO', unit: earth.radius, rate: 110, yaw: 13, pitch: 16,
     text: 'Five missions trace near-polar paths. Aqua and Aura fly in close formation, while Terra crosses the equator in the morning.',
     labels: { ice: -146, terra: 142, aqua: -57, aura: -9, jpss: 58 },
   },
@@ -96,11 +96,9 @@ export function mount(ctx) {
   const content = element(caption, 'copy');
   const back = tool('All missions here', 'left', () => select(null), '<span>Overview</span>');
   caption.append(back);
-  const timeline = element(caption, 'timeline');
-  timeline.innerHTML = '<label>JPL forecast <span></span><input aria-label="Forecast day" type="range" min="0" step="1"></label>';
-  const slider = timeline.querySelector('input');
-  const date = timeline.querySelector('span');
-  slider.max = days;
+  const forecastLabel = element(caption, 'forecast');
+  forecastLabel.textContent = 'JPL forecast · ';
+  const date = element(forecastLabel, 'forecast-date', 'span');
   const earthTag = element(root, 'earth-tag');
   earthTag.textContent = 'Earth';
   const l2Tag = element(root, 'l2-tag');
@@ -119,7 +117,7 @@ export function mount(ctx) {
   const poses = state?.poses ?? {};
   let place, view, pose, selected, labels, axis;
   let width, height, cx, cy, scale;
-  let lastDay = -1, scrubbing = false, linksDirty = true;
+  let lastDay = -1, linksDirty = true;
 
   function emphasize(id) {
     for (const item of labels) {
@@ -162,8 +160,7 @@ export function mount(ctx) {
     pose = poses[next] ??= { yaw: view.yaw * rad, pitch: view.pitch * rad };
     root.dataset.place = place;
     for (const id in choices) choices[id].setAttribute('aria-pressed', id === place);
-    timeline.hidden = earthTag.hidden = l2Tag.hidden = place !== 'l2';
-    scrubbing = false;
+    forecastLabel.hidden = earthTag.hidden = l2Tag.hidden = place !== 'l2';
     globe.visible = place !== 'moon';
     lunar.visible = !globe.visible;
     globe.scale.setScalar(earth.radius / view.unit);
@@ -213,16 +210,6 @@ export function mount(ctx) {
     controls.append(choices[id]);
   }
   go(state?.place ?? 'earth', state?.selected);
-  slider.addEventListener('input', () => {
-    clocks.l2 = Number(slider.value);
-    invalidate();
-  }, { signal });
-  slider.addEventListener('pointerdown', event => {
-    slider.setPointerCapture(event.pointerId);
-    scrubbing = true;
-  }, { signal });
-  slider.addEventListener('lostpointercapture', () => { scrubbing = false; }, { signal });
-
 
   function rotate(x, y) {
     linksDirty = true;
@@ -244,7 +231,7 @@ export function mount(ctx) {
     const stacked = (w <= 760 && h > w) || h > w * 1.04;
     root.classList.toggle('stacked', stacked);
     cx = w * (stacked ? .5 : .655);
-    const reserve = place === 'l2' ? (h < 670 ? 235 : 302) : (h <= 670 ? 178 : 246);
+    const reserve = (h <= 670 ? 178 : 246) + (place === 'l2' ? 24 : 0);
     cy = stacked ? (h - reserve) / 2 : h * .48;
     const halfWidth = (stacked ? w / 2 : w * .31) - 10;
     const halfHeight = Math.min(cy - 75, h - cy - 94);
@@ -308,10 +295,8 @@ export function mount(ctx) {
     const index = Math.floor(day);
     if (index !== lastDay) {
       lastDay = index;
-      slider.value = index;
       date.textContent = new Date(epoch + index * 86400000).toLocaleDateString('en-GB',
         { year: 'numeric', month: 'short', day: 'numeric', timeZone: 'UTC' });
-      slider.setAttribute('aria-valuetext', date.textContent);
     }
     if (selected) {
       const distance = Math.round(Math.hypot(...atDay(selected, day)) / 1000) * 1000;
@@ -324,7 +309,6 @@ export function mount(ctx) {
   return {
     resize,
     update(dt) {
-      if (place === 'l2' && scrubbing) return false;
       clocks[place] += dt * view.rate;
       if (place === 'l2' && clocks.l2 > days) clocks.l2 = 0;
       return true;
