@@ -8,6 +8,7 @@ const icons = {
   star: '<path d="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4Z"/>',
   gain: '<path d="M3 20h3c1-8 3-15 7-15h5m-4-3 4 3-4 3"/>',
   damping: '<path d="M2 13c2-15 4-15 6 0s3-10 5 0 3-5 5 0 3 0 4 0"/>',
+  fault: '<path class="gnc-fault-triangle" d="M12 3 22 21H2Z"/><path class="gnc-fault-bang" stroke-width="2.2" d="M12 9v5m0 3v.1"/>',
 };
 const svg = name => `<svg viewBox="0 0 24 24" aria-hidden="true" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`;
 
@@ -26,6 +27,7 @@ export function mount({ canvas, renderer, controls, signal, state, invalidate = 
     pitch: Number.isFinite(state?.view?.pitch) ? clampPitch(state.view.pitch) : 0,
   };
   let viewRevision = 0, renderedView = -1, renderedDistance = NaN;
+  let indicatorBottom = 1;
   let drag = null, lastTap = null;
   const canvasState = {
     label: canvas.getAttribute('aria-label'), tabindex: canvas.getAttribute('tabindex'),
@@ -255,7 +257,27 @@ export function mount({ canvas, renderer, controls, signal, state, invalidate = 
   dial.add(new THREE.LineSegments(own(new THREE.BufferGeometry().setFromPoints(tickPoints)), dialMaterial));
 
   const style = document.createElement('style');
-  style.textContent = '.gnc-targets{display:inline-flex;gap:2px}.gnc-setting{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:0 8px}.gnc-setting input{width:96px;min-height:44px;accent-color:#a6afff;touch-action:pan-x}.gnc-setting svg{flex-shrink:0}@media(max-width:600px){.gnc-settings{flex-basis:100%;justify-content:center}.gnc-setting{padding:0 5px;gap:6px}.gnc-setting input{width:86px}}';
+  style.textContent = `
+    .gnc-targets{display:inline-flex;gap:2px}
+    .gnc-setting{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:0 8px}
+    .gnc-setting input{width:96px;min-height:44px;accent-color:#a6afff;touch-action:pan-x}
+    .gnc-setting svg{flex-shrink:0}
+    #scene-controls .gnc-fault[data-fault="true"] .gnc-fault-triangle{fill:#ff8b91;stroke:#ff8b91}
+    #scene-controls .gnc-fault[data-fault="true"] .gnc-fault-bang{stroke:#12172b}
+    @media(max-width:600px){
+      .gnc-settings{flex-basis:100%;justify-content:center}
+      .gnc-setting{padding:0 5px;gap:6px}
+      .gnc-setting input{width:86px}
+      #scene-controls .gnc-fault{padding:0 4px;margin:0 4px;gap:8px}
+      #scene-controls .gnc-fault input{width:80px}
+    }
+    @media(min-width:540px) and (max-width:680px) and (orientation:landscape){
+      #scene-controls.gnc{width:max-content;flex-wrap:nowrap;gap:4px}
+      #scene-controls.gnc .control-group{flex-wrap:nowrap;gap:2px}
+      #scene-controls.gnc .gnc-settings{flex-basis:auto}
+      #scene-controls.gnc .gnc-setting{padding:0 1px;margin:0;gap:5px}
+      #scene-controls.gnc .gnc-setting input{width:72px;flex:0 0 72px}
+    }`;
   controls.append(style);
   const targetControls = document.createElement('div');
   targetControls.className = 'gnc-targets control-group';
@@ -283,6 +305,38 @@ export function mount({ canvas, renderer, controls, signal, state, invalidate = 
     });
     return button;
   });
+  // DOM/focus order matches both layouts: targets, fault, gain, damping.
+  // The compact first row holds targets + fault; the other two ranges wrap.
+  const faultLabel = document.createElement('label');
+  faultLabel.className = 'gnc-setting gnc-fault';
+  faultLabel.innerHTML = svg('fault');
+  const faultInput = document.createElement('input');
+  faultInput.type = 'range';
+  faultInput.min = '0';
+  faultInput.max = '100';
+  faultInput.step = '1';
+  faultInput.value = String(model.yEffectiveness);
+  const faultName = 'Y-axis actuator fault — remaining control';
+  faultInput.setAttribute('aria-label', faultName);
+  function syncFault() {
+    const remaining = model.yEffectiveness;
+    const condition = remaining === 100 ? 'normal' : remaining === 0 ? 'total loss' : 'partial failure';
+    const description = `${remaining}% remaining control — ${condition}`;
+    faultLabel.setAttribute('data-fault', String(remaining < 100));
+    faultLabel.title = `${faultName}: ${description}`;
+    faultInput.title = faultLabel.title;
+    faultInput.setAttribute('aria-valuetext', description);
+    faultInput.style.setProperty('--v', `${remaining}%`);
+  }
+  syncFault();
+  listen(faultInput, 'input', () => {
+    model.yEffectiveness = Number(faultInput.value);
+    syncFault();
+    invalidate();
+  });
+  listen(faultInput, 'change', () => announce(`Y-axis actuator: ${faultInput.getAttribute('aria-valuetext')}`));
+  faultLabel.append(faultInput);
+  controls.append(faultLabel);
   const settings = document.createElement('div');
   settings.className = 'gnc-settings control-group';
   controls.append(settings);
@@ -298,7 +352,10 @@ export function mount({ canvas, renderer, controls, signal, state, invalidate = 
     input.step = '1';
     input.value = String(model[key]);
     input.setAttribute('aria-label', name);
-    const valueText = () => input.setAttribute('aria-valuetext', `${Math.round(model[key])} percent`);
+    const valueText = () => {
+      input.setAttribute('aria-valuetext', `${Math.round(model[key])} percent`);
+      input.style.setProperty('--v', `${model[key]}%`);
+    };
     valueText();
     listen(input, 'input', () => { model[key] = Number(input.value); valueText(); invalidate(); });
     label.append(input);
@@ -308,7 +365,7 @@ export function mount({ canvas, renderer, controls, signal, state, invalidate = 
     buttons.forEach((button, index) => button.setAttribute('aria-pressed', String(model.target === index)));
   }
   syncControls();
-  canvas.setAttribute('aria-label', 'Three-dimensional spacecraft pointing. Drag or use arrow keys to orbit the camera. Home, double-click or double-tap restores the original view. Use the Earth, Sun and star buttons to command a maneuver; adjust response strength and damping.');
+  canvas.setAttribute('aria-label', 'Three-dimensional spacecraft pointing. Drag or use arrow keys to orbit the camera. Home, double-click or double-tap restores the original view. Use the Earth, Sun and star buttons to command a maneuver; adjust response strength, damping and remaining Y-axis control.');
   canvas.setAttribute('tabindex', '0');
   canvas.style.cursor = 'grab';
   canvas.style.touchAction = 'none';
@@ -413,11 +470,30 @@ export function mount({ canvas, renderer, controls, signal, state, invalidate = 
     const radius = 3.4, tangent = Math.tan(43 * Math.PI / 360);
     const compact = height < 500;
     cameraDistance = Math.max(compact ? 12.4 : 11.1, Math.hypot(radius, radius / (tangent * camera.aspect * 0.89)));
+    let offset = compact ? 0.1 : 0.065;
+    indicatorBottom = height - (width < 600 ? 124 : 82);
+    // One layout read per element on resize, never from draw/orbit/update.
+    // This includes the real toolbar height, CSS wrapping and safe-area inset.
+    const canvasRect = canvas.getBoundingClientRect?.();
+    const controlsRect = controls.getBoundingClientRect?.();
+    if (canvasRect?.height > 0 && controlsRect?.height > 0 && Number.isFinite(controlsRect.top)) {
+      indicatorBottom = Math.max(20, Math.min(height - 12,
+        (controlsRect.top - canvasRect.top) * height / canvasRect.height - 12));
+      let center = height * (0.5 - offset);
+      if (center >= indicatorBottom - 12) {
+        center = (12 + indicatorBottom) / 2;
+        offset = 0.5 - center / height;
+      }
+      const verticalRoom = 2 * Math.min(center - 12, indicatorBottom - center) / height;
+      // 3.31 encloses all wing corners (maximum radius 3.304) and hardware.
+      // Keep original framing whenever that bound already clears the toolbar.
+      if (verticalRoom > 0) cameraDistance = Math.max(cameraDistance, Math.hypot(3.31, 3.31 / (tangent * verticalRoom)));
+    }
     // Homothety about the original camera preserves the original limb exactly,
     // but moves the entire Earth beyond every camera/spacecraft sight line.
     // It stays world-fixed while orbiting, giving the distant globe real parallax.
     earth.position.set(14 * earthDistanceScale, -65 * earthDistanceScale, cameraDistance * (1 - earthDistanceScale));
-    camera.setViewOffset(width, height, 0, height * (compact ? 0.1 : 0.065), width, height);
+    camera.setViewOffset(width, height, 0, height * offset, width, height);
     camera.updateProjectionMatrix();
     applyCamera();
   }
@@ -426,7 +502,7 @@ export function mount({ canvas, renderer, controls, signal, state, invalidate = 
     const projection = camera.projectionMatrix.elements;
     const xCenter = -projection[8], yCenter = -projection[9];
     const top = Math.min(86, height * 0.22);
-    const bottom = height - (width < 600 ? 124 : 82);
+    const bottom = indicatorBottom;
     const limits = [
       [projection[0] * direction.x, 1 - 28 / width - xCenter, projection[0]],
       [-projection[0] * direction.x, xCenter + 1 - 28 / width, projection[0]],
@@ -494,10 +570,18 @@ export function mount({ canvas, renderer, controls, signal, state, invalidate = 
     for (const resource of resources) resource.dispose();
     style.remove();
     targetControls.remove();
+    faultLabel.remove();
     settings.remove();
     signal?.removeEventListener('abort', dispose);
   }
   signal?.addEventListener('abort', dispose, { once: true });
+  // Entry can precede the shell revealing controls. Re-measure when they
+  // become visible or reflow, rather than polling layout on animation frames.
+  const controlsObserver = typeof ResizeObserver === 'function' ? new ResizeObserver(() => {
+    if (!disposed) resize(width, height);
+  }) : null;
+  controlsObserver?.observe(controls);
+  disposers.push(() => controlsObserver?.disconnect());
   if (signal?.aborted) dispose();
   return {
     resize,

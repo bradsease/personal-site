@@ -75,6 +75,7 @@ export function createModel(saved = {}) {
     omega: finiteArray(saved.omega, 3) ? limit([...saved.omega], LIMITS.rate) : [-0.11, 0.07, -0.1],
     target: Number.isInteger(saved.target) && saved.target >= 0 && saved.target < TARGETS.length ? saved.target : 0,
     gain: setting(saved.gain, 45), damping: setting(saved.damping, 55),
+    yEffectiveness: setting(saved.yEffectiveness, 100),
     time: Number.isFinite(saved.time) && saved.time >= 0 ? saved.time : 0,
     dwell: Number.isFinite(saved.dwell) ? Math.max(0, Math.min(saved.dwell, LIMITS.dwell)) : 0,
     locked: false, accumulator: Number.isFinite(saved.accumulator) ? Math.max(0, Math.min(saved.accumulator, STEP)) : 0,
@@ -103,6 +104,9 @@ export function integrate(model, target = TARGETS[model.target].attitude, desire
   const kp = 0.6 + model.gain * 0.074;
   const kd = 0.12 + model.damping * 0.078;
   const torque = limit(error.map((value, i) => kp * value - kd * relativeRate[i]), LIMITS.torque);
+  // An actuator fault reduces delivered body-Y torque, including damping.
+  // Apply it after the nominal vector limit: X/Z authority stays unchanged.
+  torque[1] *= model.yEffectiveness / 100;
   model.omega = limit(model.omega.map((value, i) => value + torque[i] * dt), LIMITS.rate);
   const speed = length(model.omega);
   if (speed > 1e-12) model.attitude = normalize(multiply(model.attitude, axisAngle(model.omega, speed * dt)));
@@ -133,6 +137,6 @@ export function advance(model, elapsed, onTarget, onLock) {
 }
 export function snapshot(model) {
   return { attitude: [...model.attitude], omega: [...model.omega], target: model.target, gain: model.gain,
-    damping: model.damping, time: model.time, dwell: model.dwell, accumulator: model.accumulator,
+    damping: model.damping, yEffectiveness: model.yEffectiveness, time: model.time, dwell: model.dwell, accumulator: model.accumulator,
     targetElapsed: model.targetElapsed };
 }

@@ -19,7 +19,7 @@ class Element {
     this.children = [];
     this.attributes = new Map();
     this.listeners = new Map();
-    this.style = {};
+    this.style = { setProperty(name, value) { this[name] = String(value); } };
     this.captures = new Set();
   }
   append(...children) { for (const child of children) { child.parent = this; this.children.push(child); } }
@@ -530,4 +530,191 @@ test('abort during captured drag removes canvas handlers and restores shared can
   const next = fixture({ paused: true });
   assert.deepEqual(next.module.snapshot().view, { yaw: 0, pitch: 0 }, 'another mount inherits no camera handlers or state');
   next.module.dispose();
+});
+
+test('fault slider starts nominal with a named native range, outlined warning icon and logical focus order', () => {
+  const f = fixture({ paused: true });
+  const fault = getGroup(f, 'gnc-fault'), input = fault.children[0];
+  assert.equal(input.type, 'range');
+  assert.equal(input.min, '0');
+  assert.equal(input.max, '100');
+  assert.equal(input.step, '1');
+  assert.equal(input.value, '100');
+  assert.equal(f.module.snapshot().yEffectiveness, 100);
+  assert.equal(input.getAttribute('aria-label'), 'Y-axis actuator fault — remaining control');
+  assert.equal(input.getAttribute('aria-valuetext'), '100% remaining control — normal');
+  assert.match(input.title, /100%.*normal/);
+  assert.match(fault.innerHTML, /gnc-fault-triangle.*M12 3 22 21H2Z/);
+  assert.match(fault.innerHTML, /gnc-fault-bang/);
+  assert.equal(fault.getAttribute('data-fault'), 'false', 'no warning fill or alert at nominal');
+  assert.deepEqual(f.announcements, [], 'normal mount does not announce a fault');
+  assert.equal(input.style['--v'], '100%');
+  const targets = getGroup(f, 'gnc-targets'), settings = getGroup(f, 'gnc-settings');
+  assert.ok(f.controls.children.indexOf(targets) < f.controls.children.indexOf(fault));
+  assert.ok(f.controls.children.indexOf(fault) < f.controls.children.indexOf(settings));
+  assert.equal(settings.children.length, 2, 'only gain/damping occupy the second phone row');
+  assert.equal(settings.children[0].children[0].style['--v'], '45%');
+  assert.equal(settings.children[1].children[0].style['--v'], '55%');
+  const css = f.controls.children.find(child => child.tagName === 'style').textContent;
+  assert.match(css, /min-height:44px/);
+  assert.match(css, /\.gnc-fault input\{width:80px\}/);
+  assert.match(css, /\[data-fault="true"\].*\.gnc-fault-triangle\{fill:#ff8b91;stroke:#ff8b91\}/);
+  assert.match(css, /\[data-fault="true"\].*\.gnc-fault-bang\{stroke:#12172b\}/);
+  f.module.dispose();
+});
+
+test('fault control responds paused without altering dynamics, view, command, lock or timer', () => {
+  const f = fixture({ paused: true, state: { attitude: D.TARGETS[0].attitude, omega: [0, 0, 0], target: 0, dwell: D.LIMITS.dwell } });
+  const fault = getGroup(f, 'gnc-fault'), input = fault.children[0], before = f.module.snapshot();
+  const camera = f.camera.position.toArray(), command = f.scene.getObjectByName('gnc-command').geometry.attributes.position;
+  const commandVersion = command.version, initialInvalidations = f.invalidations;
+  assert.equal(f.scene.getObjectByName('gnc-reticle').children[5].visible, true);
+  for (const [remaining, condition] of [[42, 'partial failure'], [0, 'total loss'], [100, 'normal']]) {
+    input.value = String(remaining);
+    input.fire('input');
+    f.module.draw();
+    assert.deepEqual(f.module.snapshot(), { ...before, yEffectiveness: remaining });
+    assert.equal(fault.getAttribute('data-fault'), String(remaining < 100));
+    assert.equal(input.getAttribute('aria-valuetext'), `${remaining}% remaining control — ${condition}`);
+    assert.equal(input.style['--v'], `${remaining}%`);
+    assert.equal(f.module.update(1), false);
+    assert.deepEqual(f.camera.position.toArray(), camera);
+    assert.equal(command.version, commandVersion);
+    assert.equal(f.scene.getObjectByName('gnc-reticle').children[5].visible, true, 'fault status is not a fabricated loss of lock');
+  }
+  assert.ok(f.invalidations >= initialInvalidations + 3);
+  input.value = '30';
+  input.fire('input');
+  input.fire('change');
+  assert.deepEqual(f.announcements, ['Y-axis actuator: 30% remaining control — partial failure']);
+  f.module.dispose();
+});
+
+test('fault setting reaches fixed-step dynamics only on playback and persists independently of camera orbit', () => {
+  const f = fixture({ paused: true });
+  dragBy(f, 90, 30);
+  const fault = getGroup(f, 'gnc-fault'), input = fault.children[0];
+  const before = f.module.snapshot();
+  input.value = '0';
+  input.fire('input');
+  const saved = JSON.parse(JSON.stringify(f.module.snapshot()));
+  assert.deepEqual(saved, { ...before, yEffectiveness: 0 });
+  const expected = D.createModel(saved);
+  f.module.setPaused(false);
+  f.module.update(1 / 60);
+  D.advance(expected, 1 / 60);
+  assert.deepEqual(physics(f.module.snapshot()), D.snapshot(expected));
+  assert.deepEqual(f.module.snapshot().view, saved.view);
+  const restored = fixture({ state: f.module.snapshot(), paused: true });
+  assert.equal(restored.module.snapshot().yEffectiveness, 0);
+  const restoredFault = getGroup(restored, 'gnc-fault'), restoredInput = restoredFault.children[0];
+  assert.equal(restoredFault.getAttribute('data-fault'), 'true');
+  assert.equal(restoredInput.value, '0');
+  assert.equal(restoredInput.style['--v'], '0%');
+  assert.equal(restoredInput.getAttribute('aria-valuetext'), '0% remaining control — total loss');
+  assert.deepEqual(restored.module.snapshot(), f.module.snapshot());
+  const legacy = f.module.snapshot();
+  delete legacy.yEffectiveness;
+  const nominal = fixture({ state: legacy, paused: true });
+  assert.equal(nominal.module.snapshot().yEffectiveness, 100);
+  assert.equal(getGroup(nominal, 'gnc-fault').getAttribute('data-fault'), 'false');
+  f.module.dispose();
+  assert.equal(input.listeners.size, 0);
+  restored.module.dispose();
+  nominal.module.dispose();
+});
+
+test('compact landscape uses one intrinsic-width row without changing narrow portrait rules', () => {
+  const f = fixture({ paused: true });
+  const css = f.controls.children.find(child => child.tagName === 'style').textContent;
+  assert.match(css, /@media\(min-width:540px\) and \(max-width:680px\) and \(orientation:landscape\)/);
+  assert.match(css, /#scene-controls\.gnc\{width:max-content;flex-wrap:nowrap;gap:4px\}/);
+  assert.match(css, /#scene-controls\.gnc \.gnc-settings\{flex-basis:auto\}/);
+  assert.match(css, /#scene-controls\.gnc \.gnc-setting input\{width:72px;flex:0 0 72px\}/);
+  assert.match(css, /@media\(max-width:600px\)\{\s*\.gnc-settings\{flex-basis:100%/);
+  for (const button of getGroup(f, 'gnc-targets').children) {
+    assert.equal(button.style.minWidth, '44px');
+    assert.equal(button.style.minHeight, '44px');
+  }
+  f.module.dispose();
+});
+
+test('measured landscape toolbar and safe insets bound reticles and full spacecraft rotation without frame layout reads', () => {
+  const f = fixture({ paused: true });
+  let width = 640, height = 360, toolbarHeight = 54, inset = 22, measurements = 0;
+  f.canvas.getBoundingClientRect = () => { measurements++; return { top: 17, left: 13, width, height }; };
+  f.controls.getBoundingClientRect = () => {
+    measurements++;
+    return { top: 17 + height - inset - toolbarHeight, height: toolbarHeight, width: 465 };
+  };
+  f.module.resize(width, height, 2);
+  f.module.draw();
+  near(f.camera.position.length(), 12.4, 1e-12, 'preserve opening framing when it fits');
+  const configurations = [
+    [540, 360, 54, 14], [541, 360, 54, 22], [600, 350, 54, 22],
+    [640, 360, 54, 22], [673, 350, 54, 44], [680, 360, 54, 34],
+    // Simulate unexpected wrapping / larger accessibility layout. Geometry
+    // safety must use the measured top, not assumptions about row count.
+    [640, 360, 98, 22], [600, 350, 98, 34], [600, 350, 120, 44],
+  ];
+  const qValues = [[0, 0, 0, 1], D.axisAngle([1, 1, 1], 1.2), f.module.snapshot().attitude];
+  for (const configuration of configurations) {
+    [width, height, toolbarHeight, inset] = configuration;
+    f.module.resize(width, height, 2);
+    const measuredAtResize = measurements, bottom = height - inset - toolbarHeight - 12;
+    for (const pitch of [-80, -30, 40, 80]) for (const yaw of [0, 1.7, 3.4, 5.1]) {
+      setOrbit(f, yaw, pitch * Math.PI / 180, width, height);
+      for (let target = 0; target < D.TARGETS.length; target++) {
+        getGroup(f, 'gnc-targets').children[target].fire('click');
+        f.module.draw();
+        const marker = f.scene.getObjectByName('gnc-reticle');
+        for (const x of [-0.29, 0.29]) for (const y of [-0.29, 0.29]) {
+          const p = new THREE.Vector3(x, y, 0).applyQuaternion(marker.quaternion).add(marker.position).project(f.camera);
+          assert.ok((1 - p.y) * height / 2 <= bottom + 1e-6, `${width}×${height}: reticle clears measured toolbar with ${inset}px inset`);
+        }
+      }
+      for (const q of qValues) for (const x of [-3.22, 3.22]) for (const y of [-0.74, 0.74]) for (const z of [-0.03, 0.03]) {
+        const p = new THREE.Vector3(...D.rotate(q, [x, y, z])).project(f.camera);
+        const pixelY = (1 - p.y) * height / 2;
+        assert.ok(Math.abs(p.x) < 0.97 && pixelY >= 12 - 1e-6 && pixelY <= bottom + 1e-6, 'full rotating spacecraft clears measured toolbar');
+      }
+    }
+    f.module.setPaused(false);
+    for (let frame = 0; frame < 10; frame++) { f.module.update(1 / 60); f.module.draw(); }
+    f.module.setPaused(true);
+    assert.equal(measurements, measuredAtResize, 'draw, playback and camera dragging never query DOM layout');
+  }
+  f.module.dispose();
+});
+
+test('toolbar observer measures after reveal/reflow and disconnects on exit', () => {
+  const previousObserver = globalThis.ResizeObserver;
+  let callback, observed, disconnected = false;
+  globalThis.ResizeObserver = class {
+    constructor(handler) { callback = handler; }
+    observe(element) { observed = element; }
+    disconnect() { disconnected = true; }
+  };
+  let f;
+  try {
+    f = fixture({ paused: true });
+    assert.equal(observed, f.controls);
+    let toolbarHeight = 54, measurements = 0;
+    f.canvas.getBoundingClientRect = () => { measurements++; return { top: 0, height: 350, width: 600 }; };
+    f.controls.getBoundingClientRect = () => { measurements++; return { top: 350 - 22 - toolbarHeight, height: toolbarHeight, width: 465 }; };
+    f.module.resize(600, 350, 2);
+    const distance = f.camera.position.length();
+    toolbarHeight = 98;
+    callback();
+    assert.ok(f.camera.position.length() > distance, 'reflow fits to the newly visible toolbar');
+    f.abort.abort();
+    assert.equal(disconnected, true);
+    const before = measurements;
+    callback();
+    assert.equal(measurements, before, 'late observer delivery cannot touch a disposed scene');
+  } finally {
+    f?.module.dispose();
+    if (previousObserver === undefined) delete globalThis.ResizeObserver;
+    else globalThis.ResizeObserver = previousObserver;
+  }
 });

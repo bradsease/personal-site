@@ -29,6 +29,39 @@ only with the selected target or a camera change requiring a shorter indicator.
 The instrument ray retains 3D depth and a subtle
 volumetric glow; target cues remain readable over the Earth surface.
 
+## Y-axis actuator fault variant
+
+The warning-triangle range controls **remaining body-Y actuator authority**:
+0–100%, in whole-percent steps, with 100% nominal. `yEffectiveness` is saved in
+plain snapshots; snapshots from before this variant default to 100%.
+
+At each fixed step, the unchanged PD controller first applies its original
+vector torque limit. Only then is delivered Y torque multiplied by
+`yEffectiveness / 100`. Both Y pointing torque and Y damping are affected; X/Z
+delivered torque is unchanged. At 100%, the nominal integration equations are
+bit-for-bit equivalent. At 0%, Y torque is cut, **not existing angular rate**.
+The original rate limiter, quaternion integration and physical lock/dwell
+criteria remain active. A fault alone does not fabricate loss of a genuine
+stationary lock; actual residual error or motion prevents capture.
+
+The icon is a pale outlined warning triangle at nominal, not an active warning.
+Reduced authority fills it warm coral with a dark contrasting exclamation
+mark: the change is both shape/fill and color. The native input reports percent
+remaining and normal / partial failure / total loss through `aria-valuetext`.
+While paused, the setting, icon and range fill respond immediately, but motion
+changes only after playback resumes. On phones the fault sits beside the three
+target buttons, with gain/damping below, preserving the two-row toolbar and
+matching DOM/keyboard focus order.
+At 540–680px landscape widths the same controls use a compact, intrinsic-width
+single row with 72px range tracks and unchanged 44px hit heights. Narrow portrait
+keeps the two-row layout.
+
+**Short demo:** pause the opening maneuver, lower remaining control to 0%, and
+resume. Notice the unrecovered Y motion and incomplete pointing. Restore 100%
+and select the same target again to compare normal capture. Try an intermediate
+value to see reduced authority rather than an instantaneous freeze. Switching
+away and back preserves the fault setting and independently preserves the view.
+
 ## Camera orbit
 
 - Drag anywhere on the canvas with the primary mouse button or one finger.
@@ -62,6 +95,13 @@ unchanged world-space command ray. This is a display adjustment only; the
 commanded attitude, 3D lock thresholds and instrument boresight remain unchanged.
 No geometry attributes are reallocated while orbiting or animating.
 
+Resize caches the actual toolbar top relative to the canvas, including safe-area
+offsets and any wrapping, with 12px clearance. Both command reticles and a
+rotation-invariant spacecraft bound fit above that boundary. Original framing
+is retained when it fits; otherwise only the required extra camera distance is
+added. A scoped `ResizeObserver` handles toolbar reveal/reflow and disconnects on
+exit. Draw, playback and dragging never query DOM layout.
+
 ## Reproducible checks
 
 From the repository root:
@@ -79,6 +119,15 @@ pause, mouse/touch/cancel/capture, keyboard/reset, snapshots/resize, all-around
 views, safe reticles, distant-globe clearance and disposal. They do not substitute for WebGL
 rasterization acceptance.
 
+Fault regressions additionally compare 100% against the original nominal
+integration equations, verify post-limit single-axis scaling (including
+damping and saturation), zero-torque momentum, partial failure/recovery,
+bounded extremes, legacy snapshots, accessible warning states, paused input,
+range fills, focus order and scene cleanup.
+Landscape regressions include 600×350 and 640×360, 540–680px boundaries,
+bottom safe insets, unexpected toolbar wrapping, arbitrary camera/body rotations
+and verification that animation/input incur no layout reads.
+
 ## Browser acceptance remaining
 
 - Desktop and portrait/landscape phone captures against `design/views.webp`.
@@ -89,6 +138,9 @@ rasterization acceptance.
 - Hold camera steady while cycling: panels must foreshorten, instrument point
   toward/away from camera, and the bus hide the far wing.
 - High response / low damping, then high damping with the same repeated target.
+- Fault control at 100%, partial authority and 0%; restore normal capture,
+  verify coral-filled warning/contrasting `!`, keyboard operation and the
+  unchanged two-row phone toolbar without wing/reticle overlap.
 - WebGL depth occlusion, line/reticle legibility and the softly lit Earth rim.
 - Keyboard ranges/buttons, touch, reduced-motion startup, focus, safe areas and
   controls clear of the subject.
