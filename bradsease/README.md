@@ -101,30 +101,31 @@ Confirm that page loading requests only files from the site's own server.
 
 ## Interactive portfolio
 
-The approved specification and visual references are in `design/`, outside the
-published directory. All scenes use synthetic data and local assets.
+Scroll or use the arrow at the horizon to reach the **Experience** gallery.
+The same three icons move into the scene switcher. The profile and contacts
+remain usable without JavaScript.
 
-- `#gnc`: Three.js spacecraft pointing.
-- `#telescope`: Canvas 2D exposure and detector noise; does not load Three.js.
-- `#simulation`: Three.js circular orbits and station access.
+- **Control** (`#gnc`) uses Three.js for spacecraft pointing.
+- **Astrometry** (`#telescope`) uses Canvas 2D for exposures and detector noise.
+- **Missions** (`#missions`) opens the Three.js [Orbital Atlas](design/missions/README.md).
+  The previous station-access simulation is no longer registered.
 
-Telescope Imaging pans with a mouse or one-finger drag, or arrow keys while the
-canvas is focused (Shift + arrows move farther). Its centered toolbar contains
+Astrometry (`#telescope`) pans with a mouse or one-finger drag, or arrow keys while
+the canvas is focused (Shift + arrows move farther). Its centered toolbar contains
 only exposure and detector-noise sliders. It does not use phone-motion aiming or
 request motion-sensor permissions.
 
-`index/public/js/registry.js` is the single ordered navigation registry. Each entry
-has an ID, accessible name, SVG icon, renderer (`three` or `2d`), and dynamic import.
-To disable an experience, remove its registry entry; the others remain independent.
-Missing or failed modules return to the usable profile with a polite nonvisual notice.
+`index/public/js/registry.js` defines the order, names, icons, renderers and lazy
+imports. Each gallery preview uses `images/<id>.jpg`. The atlas keeps its CSS,
+local textures, credits and orbit data in `js/scenes/missions/`. No runtime
+requests to external data providers are required.
 
-The shell owns history, focus, reduced motion, one animation clock, sizing, canvases,
-and renderer lifecycle. Launch pushes one history entry; direct switching replaces
-that entry, and Home, Escape, or Back exits. A direct fragment link receives a local
-home entry only when the current history entry is not already marked by the shell,
-so reloading a scene does not add another entry. A failed launch traverses back to
-that home entry instead of leaving a duplicate home entry. Snapshots survive
-switches only until reload. Escape first offers a scene the chance to cancel placement.
+The shell owns history, focus, reduced motion, one animation clock, sizing, canvases
+and renderer lifecycle. Launch pushes one history entry, and switching scenes
+replaces it. Back or Escape returns to the original gallery row. Escape first
+closes a selected mission. Home takes you straight to the profile, as does
+exiting a direct fragment link. A failed launch restores the originating row
+or profile and announces the failure. Scene snapshots survive until reload.
 
 ### Scene contract
 
@@ -162,20 +163,26 @@ python3 -m http.server 8080 --directory bradsease/index/public
 
 Open `http://localhost:8080/` and use this browser regression sequence:
 
+Check the gallery with both the arrow and manual scrolling. With motion enabled,
+increase the viewport height during the arrow animation (for example, from
+670 to 780 px on a phone or 800 to 900 px on desktop). After scrolling stops,
+the Experience header should be flush with the top and the entire Missions row
+visible. Also check 667 × 310 in landscape and the return from a scene with Escape.
+
 1. In a fresh session with Network recording, open home, then telescope. Neither
    may request `shared/three.js` or `vendor/three/three.module.js`. Repeat with
    WebGL 2 disabled: home, contacts and telescope still work; either 3D entry
    returns safely to the profile. Re-enable WebGL 2 for the remaining checks.
-2. Change GNC gain/damping and telescope exposure/noise; add a station in simulation
+2. Change GNC gain/damping and telescope exposure/noise; select TDRS-13 in Missions
    and rotate its view. Switch between all three, pause each, and verify its
    settings/scenario/view return rather than resetting. Reload resets these
-   in-memory snapshots, but one Back still returns home after a scene reload.
+   in-memory snapshots, but one Back still exits after a scene reload.
 3. In GNC, save `window.saved3D = document.querySelector('#viewport canvas:not([hidden])')`
-   in DevTools. Switch GNC ↔ simulation ten times. The visible canvas must remain
+   in DevTools. Switch Control ↔ Missions ten times. The visible canvas must remain
    `saved3D`, only the current controls remain, and no extra canvases accumulate.
    Return home: `saved3D.isConnected` must be false. Re-enter 3D: its canvas must
    be new. Repeat this cycle and check for stable renderer resource use.
-4. With Network throttled, rapidly choose GNC → simulation → telescope, then Home
+4. With Network throttled, rapidly choose Control → Missions → Astrometry, then Home
    or Escape while loading. Only the final choice may mount; no stale controls,
    canvases or focus changes may appear later. Back exits after direct switches.
 5. Pause, resize and adjust controls: input redraws without resuming animation.
@@ -186,5 +193,5 @@ Open `http://localhost:8080/` and use this browser regression sequence:
 Also test Tab/Enter/Escape, reduced motion, 768/769 px, phone landscape and portrait,
 and print while a scene is open (only the profile prints). Verify telescope
 one-finger dragging and focused keyboard panning on real devices.
-See `design/README.md` for the original scene studies and visual references;
-their phone-motion controls are not part of the current telescope experience.
+See `design/README.md` for the original design studies (their phone-motion controls
+are not part of the current Astrometry experience) and `design/missions/README.md` for atlas checks.

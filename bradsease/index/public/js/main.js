@@ -5,7 +5,8 @@ import { viewportSize } from './shared/sizing.js';
 
 const stage = document.querySelector('#portfolio');
 const profile = document.querySelector('#profile');
-const identity = document.querySelector('#identity');
+const explore = document.querySelector('#explore');
+const up = document.querySelector('#up');
 const launch = document.querySelector('#launch');
 const navigation = document.querySelector('#experiences');
 const viewport = document.querySelector('#viewport');
@@ -14,12 +15,22 @@ const ranges = observeRanges(controls);
 const transport = document.querySelector('#transport');
 const status = document.querySelector('#scene-status');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+// A still star field scales with the viewport without a canvas or animation loop.
+const stars = Array.from({ length: 320 }, (_, i) => {
+  const size = i % 9 ? 0 : 0.5;
+  const alpha = i % 3 ? '55' : 'aa';
+  return `${Math.random()*100}vw ${Math.random()*100}vh 0 ${size}px #c6d3ff${alpha}`;
+});
+document.querySelector('#identity').style.setProperty('--stars', stars.join(','));
+
 const snapshots = new Map();
 const tiles = new Map();
 let active = null;
 let pending = null;
 let generation = 0;
-let lastTile = null;
+// Keep the original gallery row even when the visitor switches scenes.
+let originRow = history.state?.galleryRow;
+history.scrollRestoration = 'manual';
 let three = null;
 let webgl = null;
 let webglCanvas = null;
@@ -58,40 +69,62 @@ function animateNavigation(before) {
   if (reduced.matches) return;
   for (const [id, tile] of tiles) {
     const a = before.get(id);
-    const b = tile.getBoundingClientRect();
-    if (!a?.width || !b.width || typeof tile.animate !== 'function') continue;
-    animations.push(tile.animate([
+    const glyph = tile.querySelector('svg');
+    const b = glyph.getBoundingClientRect();
+    if (!a?.width || !b.width || typeof glyph.animate !== 'function') continue;
+    animations.push(glyph.animate([
       { transform: `translate(${a.left - b.left + (a.width - b.width) / 2}px,${a.top - b.top + (a.height - b.height) / 2}px) scale(${a.width / b.width},${a.height / b.height})` },
       { transform: 'none' },
     ], { duration: 340, easing: 'cubic-bezier(.22,.72,.24,1)' }));
   }
 }
+// A smooth scroll can finish at the old offset when the browser toolbar
+// collapses mid-scroll. Correct only a completed trip to that exact target.
+let galleryTarget = null;
+function settleProfile() {
+  if (galleryTarget !== null && Math.abs(profile.scrollTop - galleryTarget) < 1) {
+    profile.scrollTop = launch.offsetTop;
+  }
+  galleryTarget = null;
+}
+if ('onscrollend' in profile) {
+  profile.addEventListener('scrollend', settleProfile);
+} else {
+  let timer;
+  profile.addEventListener('scroll', () => {
+    clearTimeout(timer);
+    if (galleryTarget !== null) timer = setTimeout(settleProfile, 120);
+  });
+}
+function scrollProfile(gallery) {
+  galleryTarget = gallery ? launch.offsetTop : null;
+  profile.scrollTo({
+    top: galleryTarget ?? 0,
+    behavior: reduced.matches ? 'instant' : 'smooth',
+  });
+  (gallery ? up : explore).focus({ preventScroll: true });
+}
 function layout(entry) {
-  const before = new Map([...tiles].map(([id, tile]) => [id, tile.getBoundingClientRect()]));
-  const wasLive = stage.classList.contains('live');
+  const changingLayout = stage.classList.contains('live') !== !!entry;
+  const before = new Map();
+  if (changingLayout && originRow && !reduced.matches) {
+    for (const [id, tile] of tiles) before.set(id, tile.querySelector('svg').getBoundingClientRect());
+  }
   profile.hidden = !!entry;
-  profile.inert = !!entry;
-  if (entry) profile.setAttribute('aria-hidden', 'true');
-  else profile.removeAttribute('aria-hidden');
   viewport.hidden = transport.hidden = controls.hidden = home.hidden = !entry;
   stage.classList.toggle('live', !!entry);
   document.body.classList.toggle('scene-open', !!entry);
-  (entry ? stage : launch).append(navigation);
+  if (changingLayout) (entry ? stage : launch).append(navigation);
   for (const [id, tile] of tiles) {
-    tile.setAttribute('aria-pressed', String(id === entry?.id));
+    if (entry) tile.setAttribute('aria-pressed', String(id === entry.id));
+    else tile.removeAttribute('aria-pressed');
   }
-  if (wasLive !== !!entry) {
-    animateNavigation(before);
-    if (!reduced.matches && typeof identity.animate === 'function') {
-      profile.hidden = false;
-      const fade = identity.animate(
-        [{ opacity: entry ? 1 : 0 }, { opacity: entry ? 0 : 1 }],
-        { duration: 340, easing: 'ease-out' },
-      );
-      fade.onfinish = () => { profile.hidden = stage.classList.contains('live'); };
-      animations.push(fade);
-    }
+  if (!entry) {
+    const row = tiles.get(originRow);
+    profile.scrollTop = row ? launch.offsetTop : 0;
+    (row || explore).focus({ preventScroll: true });
   }
+  if (changingLayout) animateNavigation(before);
 }
 function playback() {
   pauseButton.setAttribute('aria-label', paused ? 'Play' : 'Pause');
@@ -167,10 +200,8 @@ async function show(id) {
       history.replaceState(null, '', location.pathname + location.search);
       announce('This experience is unavailable. The profile and other experiences are available.');
     }
-    tiles.get(lastTile)?.focus({ preventScroll: true });
     return;
   }
-  lastTile = entry.id;
   stage.setAttribute('aria-busy', 'true');
   announce(`Loading ${entry.accessibleName}`);
   let abort;
@@ -255,7 +286,6 @@ function fail(error) {
   layout(null);
   stage.removeAttribute('aria-busy');
   restoreHomeHistory();
-  tiles.get(lastTile)?.focus({ preventScroll: true });
   announce('This experience could not open. Your profile and other experiences are available.');
 }
 function select(id) {
@@ -263,8 +293,12 @@ function select(id) {
   if (homeRequested) { deferredSelection = id; return; }
   if (active?.entry.id === id && !pending) return;
   const target = '#' + id;
-  if (entryFor(fragment())) history.replaceState({ [historyKey]: true }, '', target);
-  else history.pushState({ [historyKey]: true }, '', target);
+  if (entryFor(fragment())) {
+    history.replaceState(history.state, '', target);
+  } else {
+    originRow = id;
+    history.pushState({ [historyKey]: true, galleryRow: id }, '', target);
+  }
   void show(id);
 }
 function returnHome() {
@@ -281,23 +315,37 @@ function restoreHomeHistory() {
     history.replaceState(null, '', location.pathname + location.search);
   }
 }
-const home = button('Home', icon('home'), returnHome);
+const home = button('Home', icon('home'), () => {
+  originRow = null;
+  returnHome();
+});
 navigation.append(home);
 for (const entry of experiences) {
   const tile = button(entry.accessibleName, entry.icon, () => select(entry.id));
   tile.dataset.experience = entry.id;
-  tile.setAttribute('aria-pressed', 'false');
+  const image = document.createElement('img');
+  image.src = '/images/' + entry.id + '.jpg';
+  image.alt = '';
+  const label = document.createElement('span');
+  label.textContent = entry.accessibleName;
+  tile.append(image, label);
   navigation.append(tile);
   tiles.set(entry.id, tile);
 }
 const pauseButton = button('Pause', icon('pause'), () => setPaused(!paused));
 transport.append(pauseButton);
 launch.append(navigation);
-navigation.hidden = false;
+navigation.hidden = launch.hidden = explore.hidden = !tiles.size;
+explore.addEventListener('click', () => scrollProfile(true));
+up.addEventListener('click', () => scrollProfile(false));
 home.hidden = true;
 playback();
 window.addEventListener('keydown', event => {
-  if (event.key !== 'Escape' || (!active && !pending)) return;
+  if (event.key !== 'Escape') return;
+  if (!active && !pending) {
+    if (profile.scrollTop > 0) scrollProfile(false);
+    return;
+  }
   event.preventDefault();
   if (active?.scene.escape?.() === true) { clock.invalidate(); return; }
   returnHome();
@@ -314,6 +362,7 @@ function followLocation() {
     }
   }
   const id = fragment();
+  if (id) originRow = history.state?.galleryRow;
   if ((active?.entry.id || pending || '') !== id) void show(id);
 }
 window.addEventListener('popstate', followLocation);
@@ -325,7 +374,6 @@ document.addEventListener('visibilitychange', () => clock.visibility());
 reduced.addEventListener('change', event => {
   if (event.matches) {
     cancelAnimations();
-    profile.hidden = stage.classList.contains('live');
     setPaused(true);
   }
 });

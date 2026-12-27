@@ -214,8 +214,10 @@ class StaticSiteTests(unittest.TestCase):
     def test_brad_module_boundary_and_local_library(self):
         base = public("bradsease") / "js"
         registry = (base / "registry.js").read_text()
-        for scene in ("gnc", "telescope", "simulation"):
-            self.assertIn(f"id: '{scene}'", registry)
+        scenes = [("gnc", "Control"), ("telescope", "Astrometry"), ("missions", "Missions")]
+        self.assertEqual(re.findall(r"id: '([^']+)', accessibleName: '([^']+)'", registry), scenes)
+        for scene, _ in scenes:
+            self.assertTrue((base.parent / "images" / f"{scene}.jpg").is_file())
             self.assertIn(f"import('./scenes/{scene}/index.js')", registry)
         self.assertNotIn("three", (base / "shared" / "controls.js").read_text().lower())
         main = (base / "main.js").read_text()
@@ -241,6 +243,13 @@ class StaticSiteTests(unittest.TestCase):
         elements = Page(public("bradsease") / "index.html").elements
         by_id = {attrs["id"]: (tag, attrs) for tag, attrs in elements if "id" in attrs}
         self.assertEqual(by_id["experiences"][0], "nav")
+        self.assertEqual(by_id["explore"][1]["aria-controls"], "launch")
+        self.assertEqual(by_id["launch"][1]["aria-labelledby"], "gallery-title")
+        for name in ("explore", "up"):
+            self.assertEqual(by_id[name][0], "button")
+            self.assertTrue(by_id[name][1]["aria-label"])
+        for name in ("explore", "launch", "experiences"):
+            self.assertIn("hidden", by_id[name][1])
         self.assertEqual(by_id["scene-status"][1]["aria-live"], "polite")
         self.assertEqual(by_id["scene-controls"][1]["role"], "group")
         css = (public("bradsease") / "css" / "site.css").read_text()

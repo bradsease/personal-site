@@ -8,7 +8,17 @@
 
 The [color viewer](palettes.html) opens on Twilight. The motion mockup retains the earlier blue palette, a single-axis GNC sketch and a canvas projection of the globe. Both Three.js scenes remain to be built. Keep these review files outside `index/public`.
 
-These are design studies outside the published site. The profile and contact icons are visual references in the mockup. The public homepage keeps its working links. All scenarios use synthetic data; the illustrations make no claims about particular missions.
+These are design studies outside the published site. The profile and contact icons are visual references in the motion mockup. The public homepage keeps its working links. The original three scenarios use synthetic data. The [Orbital Atlas](missions/README.md) documents its mission sources and modeling assumptions separately.
+
+## Experience navigation study
+
+Open the [navigation study](navigation.html) directly. Scroll or select the arrow at the horizon to reach **Experience**. The three rows are **Control** (`#gnc`), **Astrometry** (`#telescope`) and **Missions** (`#missions`). Choosing a row moves the icons into the upper-left scene switcher. The other two homepage concepts remain available for comparison.
+
+Missions replaces the orbit simulation in this study. Choose LEO, GEO, Moon or L2 and select a mission name. Switching scenes preserves the selected view and mission. Escape closes a mission detail first, then returns to the original gallery row. Home goes straight to the profile. The study uses stills and leaves browser history alone.
+
+The three JPEGs in `missions/` and `../index/public/images/missions.jpg` are paused atlas renders with interactive labels added by the study. Earth and Moon textures by [Solar System Scope](https://www.solarsystemscope.com/textures/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See the [texture credits](../index/public/js/scenes/missions/textures/credits.txt) for rendering changes and the [atlas instructions](missions/README.md) for live playback.
+
+The homepage builds the gallery and switcher from the same experience registry. Scrolling stays on the homepage. Choosing a row opens the existing scene fragment, and switching scenes replaces that history entry so Back can return to the gallery in one step. Direct scene links still return to the profile. Escape closes an open mission detail before exiting. See the [site guide](../README.md) for the current implementation. The original specification below describes the earlier launch buttons and station-access simulation.
 
 ## Twilight palette
 

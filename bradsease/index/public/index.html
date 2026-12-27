@@ -17,6 +17,7 @@
   <title>Brad Sease, PhD · Aerospace Engineer</title>
   <link rel="canonical" href="https://www.bradsease.com/">
   <link rel="stylesheet" href="/css/site.css">
+  <link rel="stylesheet" href="/js/scenes/missions/missions.css">
   <link rel="icon" type="image/png" href="/images/favicon-32x32.png" sizes="32x32">
   <link rel="icon" type="image/png" href="/images/favicon-16x16.png" sizes="16x16">
 
@@ -24,10 +25,9 @@
 
 <body class="portfolio-page">
   <main class="wrapper" id="portfolio">
-    <div class="content" id="profile">
-      <section class="container centered">
+    <div id="profile">
+      <section id="identity" class="centered">
         <div class="about">
-          <div id="identity">
           <div class="avatar"><img src="/images/profile_pic.png" alt="Brad Sease"></div>
 
           <h1>Brad Sease, PhD</h1>
@@ -64,9 +64,18 @@
               </a>
             </li>
           </ul>
-          </div>
-          <div id="launch"></div>
         </div>
+        <button id="explore" aria-label="Explore experiences" aria-controls="launch" hidden>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20m-8-8 8 8 8-8"/></svg>
+        </button>
+      </section>
+      <section id="launch" aria-labelledby="gallery-title" hidden>
+        <header>
+          <h2 id="gallery-title">Experience</h2>
+          <button id="up" aria-label="Back to profile">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V2m-8 8 8-8 8 8"/></svg>
+          </button>
+        </header>
       </section>
     </div>
     <div id="viewport" hidden></div>
