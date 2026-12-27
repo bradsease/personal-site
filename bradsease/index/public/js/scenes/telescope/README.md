@@ -12,11 +12,19 @@ when the shared pause state changes, including reduced-motion startup.
 `update` advances the SVG progress ring directly and requests an image draw
 only at shutter closure. Input uses `invalidate` for paused redraws.
 
-Snapshots are JSON-compatible and preserve the completed exposure, active
-capture, pending duration, camera path, noise setting, and deterministic seed.
-Tilt permission and sensor calibration deliberately do not survive unmount.
-Tilt access is requested only from the phone button. Drag and arrow keys work
-without a sensor. No external assets, WebGL, or Three.js are required.
+Pan with a mouse or one-finger drag. With the canvas focused, arrow keys pan;
+Shift + arrows move farther. Coalesced pointer samples preserve turns and
+reversals throughout each exposure. The centered toolbar contains only the
+exposure and detector-noise sliders, with the progress ring around the aperture.
+Phone-motion aiming is not used: no motion APIs, permissions, listeners or
+sensor timers are accessed.
+
+Pause freezes capture time and progress while noise strength remains adjustable.
+Manual camera adjustments made while paused are deferred until resume; the held
+image stays unchanged until the next shutter close. Hidden time is excluded and
+the manual-input clock is rebased on return. Snapshots are JSON-compatible and
+preserve the camera, completed exposure, active path, pending duration, noise
+setting and deterministic seed. No external assets, WebGL or Three.js are needed.
 
 Sources with identical angular velocities share a sparse, time-integrated path
 kernel; spacecraft with different velocities and all camera turns remain
@@ -26,7 +34,7 @@ on large viewports, reducing faint-star counts first. Phone, default, and longer
 captures keep their normal resolution. The budget is chosen at shutter closure,
 never from a pending slider value, so the held image and capture history remain
 unchanged. Grain buffers and image storage are reused, not repeated across
-exposures. Hidden sensor readings cannot enqueue wall-time delays.
+exposures.
 
 From the repository root:
 
@@ -34,8 +42,8 @@ From the repository root:
 node --test tests/bradsease/telescope*.mjs
 ```
 
-The tests cover cadence, adjoining endpoints, pending exposure duration, short
-shutters, reversed PSFs, camera reversals, noise samples, plain snapshots,
-progress, pause, input, permissions, screen rotation, and cleanup. Browser
-visual acceptance, phone performance, and physical iOS/Android tilt over HTTPS
-remain integration/release checks; the deterministic tests do not replace them.
+The tests cover cadence, adjoining endpoints, pending duration, short shutters,
+common PSFs, camera reversals, detector noise, snapshots, progress, manual input,
+coalesced touch history, hidden/paused timing, cleanup and absence of phone-motion
+controls. Browser visual acceptance, phone performance and real touch/keyboard
+checks remain release checks; deterministic tests do not replace them.

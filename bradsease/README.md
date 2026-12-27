@@ -108,6 +108,11 @@ published directory. All scenes use synthetic data and local assets.
 - `#telescope`: Canvas 2D exposure and detector noise; does not load Three.js.
 - `#simulation`: Three.js circular orbits and station access.
 
+Telescope Imaging pans with a mouse or one-finger drag, or arrow keys while the
+canvas is focused (Shift + arrows move farther). Its centered toolbar contains
+only exposure and detector-noise sliders. It does not use phone-motion aiming or
+request motion-sensor permissions.
+
 `index/public/js/registry.js` is the single ordered navigation registry. Each entry
 has an ID, accessible name, SVG icon, renderer (`three` or `2d`), and dynamic import.
 To disable an experience, remove its registry entry; the others remain independent.
@@ -136,8 +141,8 @@ at 100 ms after a slow frame. Return a dirty boolean from `update`. Call
 frame. Optional `setPaused(boolean)` receives playback changes, and optional
 `escape()` returns `true` when a local cancel consumed Escape. The initial pause
 state is passed at mount; reduced motion starts paused. Do not create another
-animation loop. Register event listeners with the supplied AbortSignal; explicitly
-remove sensor listeners and dispose scene-owned GPU resources in `dispose()`.
+animation loop. Register event listeners with the supplied AbortSignal; release
+pointer capture and dispose scene-owned GPU resources in `dispose()`.
 Snapshots should contain plain scenario values, never DOM/GPU objects.
 
 Three.js **0.169.0 (r169)** is pinned in `js/vendor/three/three.module.js`, fetched
@@ -179,6 +184,7 @@ Open `http://localhost:8080/` and use this browser regression sequence:
    scenes remain usable, and failure leaves no duplicate home entry for Back.
 
 Also test Tab/Enter/Escape, reduced motion, 768/769 px, phone landscape and portrait,
-and print while a scene is open (only the profile prints). Physical iOS and Android
-tilt permission and calibration require HTTPS and device verification before release.
-See `design/README.md` for the complete scene-specific release checklist.
+and print while a scene is open (only the profile prints). Verify telescope
+one-finger dragging and focused keyboard panning on real devices.
+See `design/README.md` for the original scene studies and visual references;
+their phone-motion controls are not part of the current telescope experience.

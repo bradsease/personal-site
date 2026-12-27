@@ -62,21 +62,6 @@ export function wrap(value, period) {
   return ((value + period / 2) % period + period) % period - period / 2;
 }
 
-export function angularDelta(degrees) {
-  return wrap(degrees, 360);
-}
-
-// The screen orientation rotates the sensor axes, not the star field.
-export function orientationOffset(beta, gamma, baseline, screenAngle = 0) {
-  const x = angularDelta(gamma - baseline.gamma);
-  const y = angularDelta(beta - baseline.beta);
-  const angle = screenAngle * Math.PI / 180;
-  return {
-    x: (x * Math.cos(angle) + y * Math.sin(angle)) * 7,
-    y: (-x * Math.sin(angle) + y * Math.cos(angle)) * 7,
-  };
-}
-
 export function sourcePosition(source, time, camera) {
   return {
     x: wrap(source.x + source.vx * time - camera.x, FIELD.width),

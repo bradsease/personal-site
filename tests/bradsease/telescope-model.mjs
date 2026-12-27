@@ -5,7 +5,7 @@ import { readFile } from 'node:fs/promises';
 const source = await readFile(new URL('../../bradsease/index/public/js/scenes/telescope/model.js', import.meta.url), 'utf8');
 const {
   ExposureModel, makeSources, sourcePosition, sourceFlux, integrateFrame,
-  detectorSamples, developFrame, detectorBackground, detectorDimensions, frameGain, angularDelta, orientationOffset,
+  detectorSamples, developFrame, detectorBackground, detectorDimensions, frameGain,
 } = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
 
 const close = (a, b, tolerance = 1e-7) => assert.ok(Math.abs(a - b) <= tolerance, `${a} != ${b}`);
@@ -272,15 +272,4 @@ test('plain-value snapshot preserves held frame, pending shutter, grain seed, an
   original.advance(0.45);
   copy.advance(0.45);
   assert.deepEqual(copy.snapshot(), original.snapshot());
-});
-
-test('orientation handles angle wrap and rotates screen axes without a 360-degree jump', () => {
-  close(angularDelta(-358), 2);
-  close(angularDelta(358), -2);
-  const offset = orientationOffset(0, -179, { beta: 0, gamma: 179 }, 0);
-  close(offset.x, 14);
-  close(offset.y, 0);
-  const rotated = orientationOffset(0, -179, { beta: 0, gamma: 179 }, 90);
-  close(rotated.x, 0);
-  close(rotated.y, -14);
 });
