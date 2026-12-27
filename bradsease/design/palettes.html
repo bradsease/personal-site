@@ -1,0 +1,150 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Brad Sease · Color studies</title>
+<style>
+  :root {color-scheme:light dark}
+  body {margin:0}
+  #study {
+    --ink:var(--foreground,CanvasText);
+    --line:var(--border,color-mix(in srgb,CanvasText 18%,Canvas));
+    --quiet:var(--muted-foreground,color-mix(in srgb,CanvasText 72%,Canvas));
+    margin:20px auto; max-width:1060px; width:96%; color:var(--ink);
+    font:14px/1.45 var(--font-sans,system-ui,sans-serif);
+  }
+  #study * {box-sizing:border-box}
+  #study button {
+    appearance:none; color:inherit; font:inherit; cursor:pointer; margin:0;
+    background:transparent; border:1px solid transparent; border-radius:8px;
+    padding:7px 10px; box-shadow:none; min-width:0;
+  }
+  #study button:hover {background:color-mix(in srgb,currentColor 6%,transparent)}
+  #study button:focus-visible {outline:2px solid #78a4d8; outline-offset:1px}
+  #study button[aria-pressed=true] {border-color:currentColor; font-weight:600}
+  #presets, #subjects {display:flex; gap:4px; justify-content:center; flex-wrap:wrap}
+  #presets button {flex:1; border-color:var(--line)}
+  #presets button[aria-pressed=true] {background:color-mix(in srgb,currentColor 8%,transparent)}
+  #hint {margin:9px 0 12px; color:var(--quiet); text-align:center; font-size:13px}
+  #frames {display:grid; grid-template-columns:480fr 864fr; overflow:hidden; border-radius:12px}
+  #landing {background:var(--home); display:grid; place-items:center}
+  .crop {overflow:hidden; position:relative; width:100%}
+  #study .crop img {
+    position:absolute; display:block; max-width:none; margin:0; padding:0; border:0; border-radius:0;
+    pointer-events:none; width:var(--scale); height:auto; left:var(--left); top:var(--top);
+  }
+  #head {aspect-ratio:480/600; --scale:720%; --left:0%; --top:var(--profile-y)}
+  #art {aspect-ratio:864/600; --scale:400%; --left:var(--scene-x); --top:var(--scene-y)}
+  #launchers {
+    position:absolute; left:11.25%; top:76.5%; width:77.5%; height:12%;
+    --scale:929.03226%; --left:-129.03226%; --top:var(--tile-y); display:flex;
+  }
+  #launchers button {position:relative; width:33.33%; height:100%; padding:0}
+  #launchers button:hover {background:#ffffff12}
+  #launchers button:focus-visible {outline-offset:-2px}
+  #subjects {margin:8px 0 14px; font-size:13px}
+  #subjects button {color:var(--quiet)}
+  #subjects button[aria-pressed=true] {color:var(--ink); border-color:var(--line)}
+  #mix {display:grid; grid-template-columns:1fr 1fr; gap:18px}
+  #mix section {display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:5px}
+  #mix label {display:block; font-weight:600; font-size:13px}
+  #mix output {display:block; font-size:12px; color:var(--quiet); font-variant-numeric:tabular-nums}
+  #mix .chips {display:flex}
+  #mix button {display:grid; place-items:center; padding:4px; width:39px; height:39px; border-radius:50%}
+  #mix button::before {content:"";width:27px;height:27px;border-radius:50%;background:var(--chip);border:1px solid #90909055}
+  @media(max-width:710px) {
+    #presets button,#subjects button {padding:8px 4px; font-size:12px}
+    #mix section {flex-direction:column;align-items:start}
+    #mix {gap:6px}
+    #mix button {width:min(9.2vw,40px); padding:0}
+    #mix button::before {width:min(7vw,24px);height:min(7vw,24px)}
+  }
+  @media(max-width:470px) {
+    #frames {grid-template-columns:1fr}
+    #head {width:184px}
+    #presets {display:grid;grid-template-columns:repeat(3,1fr)}
+    #subjects {gap:1px}
+    #hint {font-size:12px; min-height:2.9em}
+  }
+</style>
+<main id="study">
+  <div id="presets" role="group" aria-label="Color directions"></div>
+  <p id="hint" aria-live="polite"></p>
+  <div id="frames">
+    <div id="landing">
+      <div class="crop" id="head">
+        <img alt="Brad Sease's profile and contacts">
+        <div class="crop" id="launchers"><img alt=""></div>
+      </div>
+    </div>
+    <div class="crop" id="art"><img alt=""></div>
+  </div>
+  <div id="subjects" role="group" aria-label="Preview scene"></div>
+  <div id="mix">
+    <section><div><label for="homeName">Homepage</label><output id="homeName"></output></div>
+      <div id="homes" class="chips" role="group" aria-label="Homepage colors"></div></section>
+    <section><div><label for="sceneName">Buttons &amp; scenes</label><output id="sceneName"></output></div>
+      <div id="themes" class="chips" role="group" aria-label="Experience colors"></div></section>
+  </div>
+</main>
+<script>
+  const $ = id => document.getElementById(id);
+  const sheet = 'palettes.webp';
+  document.querySelectorAll('.crop img').forEach(image => image.src=sheet);
+  const homes = [
+    ['Charcoal','#181a1d','#e0e3e7'], ['Ink','#0e1724','#c6dcf3'],
+    ['Slate','#141a20','#d7e2eb'], ['Espresso','#1c1917','#e9dfd4'],
+    ['Twilight','#13162a','#d2d7fa']
+  ];
+  const themes = [
+    ['Azure','#080d15','#82b7f5'], ['Silver','#101113','#e2e6eb'],
+    ['Steel','#0e1318','#a3c5e2'], ['Bronze','#121110','#e9bb86'],
+    ['Iris','#0b0d1b','#a6afff']
+  ];
+  const presets = [
+    ['Original',0,0,'Current charcoal homepage with the first blue mockups.'],
+    ['Midnight',1,0,'Change the homepage only. Cool the background and contact icons.'],
+    ['Twilight',4,4,'Midnight with a violet tint in the sky and periwinkle highlights.'],
+    ['Graphite',0,1,'Keep the current homepage. Use silver for the buttons and scenes.'],
+    ['Slate',2,2,'Shift both toward muted blue-gray. Keep amber for targets and access.'],
+    ['Bronze',3,3,'Warm both backgrounds and pick up the gold on the spacecraft.']
+  ];
+  const subjects = ['GNC','Telescope Imaging','Modeling & Simulation'];
+  let home=4, theme=4, subject=0;
+  function add(parent, label, select, chip) {
+    const b=document.createElement('button');
+    b.setAttribute('aria-label',label);
+    if(chip) {
+      b.style.setProperty('--chip',`linear-gradient(135deg,${chip[1]} 53%,${chip[2]} 53%)`);
+      b.title=label;
+    } else if(parent!=='launchers') b.textContent=label;
+    b.onclick=()=>{select();paint()};
+    $(parent).append(b);
+  }
+  presets.forEach(([name,h,t])=>add('presets',name,()=>{home=h;theme=t}));
+  subjects.forEach((name,i)=>{
+    add('launchers','Show '+name,()=>subject=i);
+    add('subjects',name,()=>subject=i);
+  });
+  homes.forEach((c,i)=>add('homes',c[0]+' homepage',()=>home=i,c));
+  themes.forEach((c,i)=>add('themes',c[0]+' experiences',()=>theme=i,c));
+  function paint() {
+    const preset=presets.findIndex(([,h,t])=>h===home&&t===theme);
+    for(const [group,n] of Object.entries({presets:preset,subjects:subject,homes:home,themes:theme})) {
+      [...$(group).children].forEach((button,i)=>button.setAttribute('aria-pressed',i===n));
+    }
+    $('hint').textContent=presets[preset]?.[3] || `${homes[home][0]} homepage with ${themes[theme][0].toLowerCase()} buttons and scenes.`;
+    $('homeName').textContent=homes[home][0]+' · '+homes[home][1];
+    $('sceneName').textContent=themes[theme][0]+' · '+themes[theme][1];
+    $('art').querySelector('img').alt=subjects[subject]+' in '+themes[theme][0];
+    // Each 600px row contains one profile, one transparent launcher strip and three frames.
+    const style=$('frames').style;
+    style.setProperty('--home',homes[home][1]);
+    style.setProperty('--profile-y',-100*home+'%');
+    style.setProperty('--scene-y',-100*theme+'%');
+    style.setProperty('--tile-y',-100*theme*600/72+'%');
+    style.setProperty('--scene-x',-100*(1+subject)+'%');
+  }
+  paint();
+</script>
+</html>
