@@ -1,4 +1,4 @@
-# GNC
+# Control · Spacecraft pointing (GNC)
 
 `index.js` exports `mount` and uses only the shared Three.js namespace. The shell
 owns renderer, clock, navigation, pause and canvas focus. No scene-local clock,
@@ -65,7 +65,6 @@ away and back preserves the fault setting and independently preserves the view.
 ## Camera orbit
 
 - Drag anywhere on the canvas with the primary mouse button or one finger.
-  Drag-right/down and arrow-key directions match the simulation experience.
   Horizontal orbit is unrestricted; pitch stops at ±80° to avoid camera flips.
 - With the canvas focused, arrows orbit by 7.5° (Shift doubles the step). Home,
   double-click, or two short nearby taps restore the original view. No zoom,
@@ -130,7 +129,7 @@ and verification that animation/input incur no layout reads.
 
 ## Browser acceptance remaining
 
-- Desktop and portrait/landscape phone captures against `design/views.webp`.
+- Check framing on desktop and phones in portrait and landscape.
 - Mouse and one-finger orbit while playing, paused and reduced-motion paused;
   full horizontal turns, pitch limits, Home/double-click/double-tap resets.
 - Orbit toward and away from Earth: spacecraft stays visible, stars surround
@@ -144,6 +143,6 @@ and verification that animation/input incur no layout reads.
 - WebGL depth occlusion, line/reticle legibility and the softly lit Earth rim.
 - Keyboard ranges/buttons, touch, reduced-motion startup, focus, safe areas and
   controls clear of the subject.
-- Repeated GNC ↔ simulation ↔ home switches with stable GPU resource counts,
+- Repeated Control ↔ Missions ↔ home switches with stable GPU resource counts,
   correct snapshot restoration, browser Back and Escape.
 - Desktop/phone frame-rate checks. No physical-device acceptance is claimed.

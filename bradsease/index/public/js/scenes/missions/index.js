@@ -1,6 +1,6 @@
 import { THREE as T, disposeTree } from '../../shared/three.js';
 import { button } from '../../shared/controls.js';
-import { drag, element, overlay, tool } from './common.js';
+import { drag, element, tool } from './common.js';
 import { missions } from './data.js';
 import { atDay, days, earth, epoch, moon, orbits, position, rad, tau, trajectory } from './orbits.js';
 
@@ -80,7 +80,8 @@ function planet(isMoon, invalidate) {
 
 export function mount(ctx) {
   const { controls, canvas, state, invalidate, renderer, announce, signal } = ctx;
-  const root = overlay(ctx, 'atlas');
+  const root = element(canvas.parentNode, 'atlas');
+  signal.addEventListener('abort', () => root.remove(), { once: true });
   const credits = element(root, 'credits', 'a');
   credits.textContent = 'Textures · Solar System Scope';
   credits.href = new URL('./textures/credits.txt',import.meta.url);

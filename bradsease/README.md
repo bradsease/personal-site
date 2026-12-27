@@ -1,52 +1,44 @@
 # Brad Sease's site
 
+When changing what visitors see or how the site behaves, update the
+[website specification](design/README.md) and the relevant regression tests
+in the same change. For visual changes, compare both layouts against the
+[reference screenshots](design/references/README.md) and refresh the affected
+pairs after reviewing the differences.
+
 ## Edit and publish
 
-Edit the HTML files in `index/public` directly.
-Edit `index/public/css/site.css` to change the appearance.
-There is no build step or package manager. The homepage progressively enhances with
-local native JavaScript modules; the profile and all contacts work without JavaScript.
-Interactive changes live in `index/public/index.html`, `css/site.css`, and `js/`
-under that same public directory. Regression tests live in repository-level
-`tests/`, not in the deployed tree.
+Edit `index/public` directly. The server publishes this directory without a build
+step or package installation. Server configuration lives outside this repository.
+Use root-relative HTML asset paths, relative native ES module imports and local
+assets. Keep canonical links on `https://www.bradsease.com`.
 
-The web server serves this folder. Server and deployment settings are maintained separately.
+### Local preview
 
-For a local preview, serve `index/public` with any static web server.
-For example, use Python's built-in HTTP server from that folder.
-This preview server may not reproduce the production custom 404 response.
+Run this command from the repository root.
 
-HTML asset paths start with `/`; JavaScript modules use relative local imports.
-Canonical links still identify `https://www.bradsease.com`.
-Contact links still open their external services.
-No external service is needed to display a page.
+```sh
+python3 -m http.server 8080 --bind 127.0.0.1 --directory bradsease/index/public
+```
 
-## Dark appearance
+Open [the homepage](http://127.0.0.1:8080/). Preview [the error page](http://127.0.0.1:8080/404.html)
+directly because this server uses its own response for unknown paths.
 
-The homepage uses Twilight violet navy, pale text, and periwinkle highlights.
-The error page retains its dark charcoal background and blue links.
-This is the default on all screens, regardless of the device's colour preference.
-The palettes are custom properties in `index/public/css/site.css`: the screen
-`:root` retains the error-page palette, and `body.portfolio-page` overrides it
-for the homepage. Focus outlines are periwinkle on home and blue on the error page.
-Print output keeps the existing light browser styling.
-The other two sites are unchanged.
+## Published files
 
-## Files to keep
+- `index.html` is the homepage, titled “Brad Sease, PhD · Aerospace Engineer”.
+- `404.html` handles unknown paths and links back to the homepage.
+- `sitemap.xml` lists only the homepage.
+- `.well-known/keybase.txt` contains verification text. Keep it unchanged.
+- `images/` holds the portrait, gallery previews and favicons.
+- `fonts/` holds the four local font files.
+- `licenses/` contains notices for the fonts and adapted layout.
+- `css/site.css` defines the site layout, screen colors, shared controls and print rules.
+- `js/` contains the interactive shell, scene modules and pinned local Three.js.
 
-- `index.html`: The home page, titled “Brad Sease, PhD · Aerospace Engineer”.
-- `404.html`: The unchanged error page used for an unknown path.
-  Its pre-existing empty document title remains an outstanding issue.
-- `sitemap.xml`: Lists only the home page.
-- `.well-known/keybase.txt`: The existing verification file. Do not change its text.
-- `images/`: The photograph and existing favicon files.
-- `fonts/`: Four unmodified font files.
-- `licenses/`: Notices for the fonts and the adapted layout.
-- `js/`: The interactive shell, independent scene modules, and pinned local Three.js.
-
-Hugo is no longer used to edit or publish this site.
-The unused Tags and Categories folders, empty feed, and error-page menu have been removed.
-Their old URLs return 404.
+The gallery image `images/missions.jpg` is an atlas render.
+See the [Solar System Scope texture credits](index/public/js/scenes/missions/textures/credits.txt)
+for attribution, rendering changes and the CC BY 4.0 licence.
 
 ## Local fonts and licences
 
@@ -72,16 +64,22 @@ Keep the licence notices when you copy the site.
 
 ## Checks
 
-The shared tests in `../tests/test_static_sites.py` use only Python's standard library.
-From the repository root, run `python3 -B -m unittest discover -s tests -v`.
-The tests are not needed to serve the site.
-
-From the repository root, deterministic scene-model, controls, clock and lifecycle
-tests use Node's built-in test runner, with no installed dependencies:
+Run both suites from the repository root. Neither requires installing packages.
 
 ```sh
+python3 -B -m unittest discover -s tests -v
 node --test tests/bradsease/*.mjs
 ```
+
+The Python tests compare the spec's Twilight table with the shared CSS palette
+and its experience headings with the registry. They check that the reference
+index includes both images for each view. Review the images manually for visual
+changes.
+
+The Node tests cover scenes, controls, timing and navigation. To run just the
+gallery and navigation checks, use `node --test tests/bradsease/shell-navigation.mjs`.
+They run the site's navigation code with simulated browser events and scenes.
+Use the [browser checks](#reproducible-integration-checks) for layout and rendering.
 
 On older Node releases that do not detect native `.js` ES modules automatically,
 use this flag (supported by Node 18.20+ and 20.10+):
@@ -90,42 +88,17 @@ use this flag (supported by Node 18.20+ and 20.10+):
 node --experimental-default-type=module --test tests/bradsease/*.mjs
 ```
 
-Run just the actual-clock regression suite with
-`node --test tests/bradsease/shell-clock.mjs`. It supplies fake document visibility
-and RAF scheduling; it does not copy the clock implementation or need a browser.
-
-For visual checks, compare the home and error pages.
-Check desktop and phone views, including widths of 768 and 769 pixels.
-Check keyboard focus, icon hover colours, and print output.
-Confirm that page loading requests only files from the site's own server.
-
 ## Interactive portfolio
 
-Scroll or use the arrow at the horizon to reach the **Experience** gallery.
-The same three icons move into the scene switcher. The profile and contacts
-remain usable without JavaScript.
+[registry.js](index/public/js/registry.js) defines the gallery and switcher order,
+names, descriptions, icons, renderers and lazy imports. Each preview uses
+`images/<id>.jpg`. [main.js](index/public/js/main.js) manages history, focus,
+playback, sizing, snapshots and renderer lifetime.
 
-- **Control** (`#gnc`) uses Three.js for spacecraft pointing.
-- **Astrometry** (`#telescope`) uses Canvas 2D for exposures and detector noise.
-- **Missions** (`#missions`) opens the Three.js [Orbital Atlas](design/missions/README.md).
-  The previous station-access simulation is no longer registered.
-
-Astrometry (`#telescope`) pans with a mouse or one-finger drag, or arrow keys while
-the canvas is focused (Shift + arrows move farther). Its centered toolbar contains
-only exposure and detector-noise sliders. It does not use phone-motion aiming or
-request motion-sensor permissions.
-
-`index/public/js/registry.js` defines the order, names, icons, renderers and lazy
-imports. Each gallery preview uses `images/<id>.jpg`. The atlas keeps its CSS,
-local textures, credits and orbit data in `js/scenes/missions/`. No runtime
-requests to external data providers are required.
-
-The shell owns history, focus, reduced motion, one animation clock, sizing, canvases
-and renderer lifecycle. Launch pushes one history entry, and switching scenes
-replaces it. Back or Escape returns to the original gallery row. Escape first
-closes a selected mission. Home takes you straight to the profile, as does
-exiting a direct fragment link. A failed launch restores the originating row
-or profile and announces the failure. Scene snapshots survive until reload.
+- [Control](index/public/js/scenes/gnc/README.md) uses Three.js for spacecraft pointing.
+- [Astrometry](index/public/js/scenes/telescope/README.md) uses Canvas 2D for exposures.
+- [Missions](design/missions/README.md) uses Three.js for the orbital atlas.
+  Its styles, data, textures and credits live in `js/scenes/missions/`.
 
 ### Scene contract
 
@@ -151,17 +124,14 @@ from the published `three@0.169.0` package. Its unmodified MIT license is alongs
 it in `js/vendor/three/LICENSE`. `js/shared/three.js` exports the `THREE` namespace
 and renderer/resource helpers. The library is loaded only on first entry to a 3D
 experience. Direct 3D switches reuse one renderer/canvas; returning home or opening
-telescope disposes it and releases the WebGL context. Pixel ratio is capped at 2.
+Astrometry disposes it and releases the WebGL context. Pixel ratio is capped at 2.
 
 ### Reproducible integration checks
 
-From the repository root:
-
-```sh
-python3 -m http.server 8080 --directory bradsease/index/public
-```
-
-Open `http://localhost:8080/` and use this browser regression sequence:
+Use the [local preview](#local-preview) for these browser checks. Compare the
+profile, gallery, scenes and error page at desktop and phone sizes, including
+768 and 769 px widths. Check focus, hover and print styles. Confirm that page
+loads request only local assets.
 
 Check the gallery with both the arrow and manual scrolling. With motion enabled,
 increase the viewport height during the arrow animation (for example, from
@@ -169,29 +139,29 @@ increase the viewport height during the arrow animation (for example, from
 the Experience header should be flush with the top and the entire Missions row
 visible. Also check 667 × 310 in landscape and the return from a scene with Escape.
 
-1. In a fresh session with Network recording, open home, then telescope. Neither
+1. In a fresh session with Network recording, open home, then Astrometry. Neither
    may request `shared/three.js` or `vendor/three/three.module.js`. Repeat with
-   WebGL 2 disabled: home, contacts and telescope still work; either 3D entry
-   returns safely to the profile. Re-enable WebGL 2 for the remaining checks.
-2. Change GNC gain/damping and telescope exposure/noise; select TDRS-13 in Missions
-   and rotate its view. Switch between all three, pause each, and verify its
-   settings/scenario/view return rather than resetting. Reload resets these
-   in-memory snapshots, but one Back still exits after a scene reload.
-3. In GNC, save `window.saved3D = document.querySelector('#viewport canvas:not([hidden])')`
+   WebGL 2 disabled and verify the profile, contacts and Astrometry still work.
+   Failed 3D launches restore the original gallery row or the profile for a
+   direct link. Re-enable WebGL 2 for the remaining checks.
+2. Adjust gain and damping in Control and exposure and noise in Astrometry.
+   Select TDRS-13 in Missions and rotate the view. Switch among all three
+   and verify that settings, views and mission selection survive each switch.
+   Reload clears the snapshots. One Back should still exit the scene.
+3. In Control, save `window.saved3D = document.querySelector('#viewport canvas:not([hidden])')`
    in DevTools. Switch Control ↔ Missions ten times. The visible canvas must remain
    `saved3D`, only the current controls remain, and no extra canvases accumulate.
    Return home: `saved3D.isConnected` must be false. Re-enter 3D: its canvas must
    be new. Repeat this cycle and check for stable renderer resource use.
 4. With Network throttled, rapidly choose Control → Missions → Astrometry, then Home
-   or Escape while loading. Only the final choice may mount; no stale controls,
-   canvases or focus changes may appear later. Back exits after direct switches.
-5. Pause, resize and adjust controls: input redraws without resuming animation.
-   Hide the tab for several seconds; returning must not advance by hidden time.
-   Block one scene module in Network and repeat its launch: profile and other
-   scenes remain usable, and failure leaves no duplicate home entry for Back.
+   or Escape while loading. Only the final choice may mount. Watch for stale
+   controls, canvases or focus changes. Back exits after direct switches.
+5. Pause, resize and adjust controls. Input should redraw without resuming
+   animation. Resume, hide the tab for several seconds and verify that the
+   scene skipped the hidden time. Block a scene module and try opening it.
+   Check that the profile and other scenes remain usable and Back encounters
+   no duplicate home entry.
 
-Also test Tab/Enter/Escape, reduced motion, 768/769 px, phone landscape and portrait,
-and print while a scene is open (only the profile prints). Verify telescope
-one-finger dragging and focused keyboard panning on real devices.
-See `design/README.md` for the original design studies (their phone-motion controls
-are not part of the current Astrometry experience) and `design/missions/README.md` for atlas checks.
+Check keyboard navigation, reduced motion, portrait and landscape layouts,
+and profile-only printing from an open scene. Verify one-finger dragging and
+focused keyboard panning in Astrometry on real devices.

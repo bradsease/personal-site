@@ -22,6 +22,9 @@ From the repository root, run:
 python3 -B -m unittest discover -s tests -v
 ```
 
+For Brad Sease's interactive portfolio, also run `node --test tests/bradsease/*.mjs`.
+See the [site guide](bradsease/README.md#checks) for browser checks and older Node versions.
+
 For visual checks, compare desktop and phone views.
 Include widths of 768 and 769 pixels, and check print output.
 Unknown URLs must return HTTP 404 with the site's error page.

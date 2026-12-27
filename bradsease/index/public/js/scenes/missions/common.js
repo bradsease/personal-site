@@ -16,11 +16,6 @@ export function element(parent, className, tag = 'div') {
   parent.append(node);
   return node;
 }
-export function overlay({ canvas, signal }, name) {
-  const root = element(canvas.parentNode, 'study ' + name);
-  signal.addEventListener('abort', () => root.remove(), { once: true });
-  return root;
-}
 export function drag({ canvas, signal, invalidate }, move) {
   let start;
   canvas.style.cursor = 'grab';

@@ -9,6 +9,7 @@ import xml.etree.ElementTree as ET
 
 
 ROOT = Path(__file__).resolve().parents[1]
+BRAD_DESIGN = ROOT / "bradsease" / "design"
 SITES = {
     "bradsease": "https://www.bradsease.com",
     "bradandcat": "https://www.bradandcat.com",
@@ -18,6 +19,13 @@ SITES = {
 
 def public(site):
     return ROOT / site / "index" / "public"
+
+
+def brad_experiences():
+    spec = (BRAD_DESIGN / "README.md").read_text()
+    # The experience headings give the public names and URL fragments in gallery order.
+    headings = re.findall(r"^### (.+?) \(`#([\w-]+)`\)\s*$", spec, re.MULTILINE)
+    return [(fragment, name) for name, fragment in headings]
 
 
 class Page(HTMLParser):
@@ -177,25 +185,39 @@ class StaticSiteTests(unittest.TestCase):
         self.assertTrue(all(i.get("aria-hidden") == "true" for i in icons))
         self.assertTrue((public("bradsease") / ".well-known" / "keybase.txt").is_file())
 
-    def test_brad_dark_palette_has_accessible_contrast(self):
-        css = (public("bradsease") / "css" / "site.css").read_text()
+    def test_brad_pages_share_twilight_with_accessible_contrast(self):
+        site = public("bradsease")
+        for page in ("index.html", "404.html"):
+            styles = [
+                attrs["href"]
+                for tag, attrs in Page(site / page).elements
+                if tag == "link" and attrs.get("rel") == "stylesheet"
+            ]
+            self.assertIn("/css/site.css", styles, page)
+        css = (site / "css" / "site.css").read_text()
         palette = re.search(r"@media screen\s*\{\s*:root\s*\{([^}]+)\}", css)
         self.assertIsNotNone(palette, "Keep dark colours scoped to screens, not print")
         self.assertIn("color-scheme: dark;", palette[1])
         colours = dict(re.findall(r"--([\w-]+):\s*(#[0-9a-f]{6});", palette[1]))
+        spec = (BRAD_DESIGN / "README.md").read_text()
+        roles = re.findall(r"^\|\s*([\w-]+)\s*\|\s*`(#[\da-fA-F]{6})`\s*\|", spec, re.MULTILINE)
+        self.assertEqual(colours, {role.lower(): value.lower() for role, value in roles},
+                         "Keep the Twilight table and shared screen palette in sync")
 
         def luminance(hex_colour):
             channels = [int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
             linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
             return sum(c * weight for c, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
 
-        background = luminance(colours["background"])
-        self.assertLess(background, 0.05)
-        for name in ("text", "heading", "muted", "accent"):
-            with self.subTest(colour=name):
-                contrast = (luminance(colours[name]) + 0.05) / (background + 0.05)
-                self.assertGreaterEqual(contrast, 4.5)
-                self.assertIn(f"var(--{name})", css)
+        for surface in ("background", "artwork"):
+            background = luminance(colours[surface])
+            self.assertLess(background, 0.05)
+            self.assertIn(f"var(--{surface})", css)
+            for name in ("text", "heading", "muted", "accent"):
+                with self.subTest(surface=surface, colour=name):
+                    contrast = (luminance(colours[name]) + 0.05) / (background + 0.05)
+                    self.assertGreaterEqual(contrast, 4.5)
+                    self.assertIn(f"var(--{name})", css)
         self.assertIn("background-color: var(--background);", css)
         self.assertRegex(css, r"a:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\)")
 
@@ -214,8 +236,13 @@ class StaticSiteTests(unittest.TestCase):
     def test_brad_module_boundary_and_local_library(self):
         base = public("bradsease") / "js"
         registry = (base / "registry.js").read_text()
-        scenes = [("gnc", "Control"), ("telescope", "Astrometry"), ("missions", "Missions")]
-        self.assertEqual(re.findall(r"id: '([^']+)', accessibleName: '([^']+)'", registry), scenes)
+        scenes = brad_experiences()
+        self.assertTrue(scenes, "Missing experience headings in the website specification")
+        self.assertEqual(len(scenes), len({scene for scene, _ in scenes}), "Duplicate scene fragment")
+        self.assertEqual(re.findall(r"id:\s*'([^']+)',\s*accessibleName:\s*'([^']+)'", registry),
+                         scenes, "Registry names, fragments and order must match the specification")
+        published = {path.parent.name for path in (base / "scenes").glob("*/index.js")}
+        self.assertEqual(published, {scene for scene, _ in scenes})
         for scene, _ in scenes:
             self.assertTrue((base.parent / "images" / f"{scene}.jpg").is_file())
             self.assertIn(f"import('./scenes/{scene}/index.js')", registry)
@@ -238,6 +265,22 @@ class StaticSiteTests(unittest.TestCase):
                     target = (path.parent / specifier).resolve()
                     self.assertTrue(target.is_relative_to(base.resolve()))
                     self.assertTrue(target.is_file(), str(target))
+
+    def test_brad_visual_references_cover_the_spec(self):
+        folder = BRAD_DESIGN / "references"
+        index = (folder / "README.md").read_text()
+        self.assertIn("](references/README.md)", (BRAD_DESIGN / "README.md").read_text())
+        expected = ["Profile", "Gallery", *(name for _, name in brad_experiences()), "404"]
+        rows = [line for line in index.splitlines() if line.startswith("|") and "![" in line]
+        self.assertEqual([row.split("|")[1].strip() for row in rows], expected)
+        for view, row in zip(expected, rows):
+            with self.subTest(view=view):
+                slug = view.lower().replace(" ", "-")
+                images = re.findall(r"!\[[^\]]+\]\(([^)]+)\)", row)
+                self.assertEqual(images, [f"desktop-{slug}.webp", f"phone-{slug}.webp"])
+                for image in images:
+                    with (folder / image).open("rb") as file:
+                        self.assertEqual(file.read(12)[8:], b"WEBP", image)
 
     def test_brad_shell_accessibility_and_print(self):
         elements = Page(public("bradsease") / "index.html").elements
