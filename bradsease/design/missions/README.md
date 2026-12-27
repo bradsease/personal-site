@@ -44,7 +44,7 @@ Aqua's 13:30 ascending crossing. The Earth-fixed GEO view shows the historical
 GOES East and West slots at 75.2° W and 137° W. The two GOES spacecraft share
 one equatorial ring.
 
-TDRS-13 (NORAD 42915) represents the Tracking and Data Relay Satellite System.
+TDRS-13 (NORAD 42915) is part of NASA’s Tracking and Data Relay Satellite System.
 Its [archived track](tdrs13.js) uses the TDRS-13 samples from commit `a839970`,
 which also contains the source elements and SGP4 generator. The atlas replays
 one sidereal day starting at 00:00 UTC on December 27, 2026. Positions are

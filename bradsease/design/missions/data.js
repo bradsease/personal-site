@@ -12,7 +12,7 @@ export const missions = {
   },
   tdrs13: {
     name: 'TDRS-13', title: 'Tracking and Data Relay Satellite 13', year: '2017', orbit: 'Geosynchronous',
-    text: 'TDRS-13 represents NASA’s relay constellation. From above the Atlantic, it connects orbiting spacecraft with ground stations.',
+    text: 'TDRS-13 is part of NASA’s relay constellation. From its orbit above the Atlantic, it connects spacecraft with ground stations.',
     url: 'https://www.nasa.gov/missions/tdrs/tracking-and-data-relay-satellite-tdrs-generations-of-spacecraft/',
   },
   goes16: {
