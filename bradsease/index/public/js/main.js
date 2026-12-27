@@ -116,8 +116,13 @@ function layout(entry) {
   document.body.classList.toggle('scene-open', !!entry);
   if (changingLayout) (entry ? stage : launch).append(navigation);
   for (const [id, tile] of tiles) {
-    if (entry) tile.setAttribute('aria-pressed', String(id === entry.id));
-    else tile.removeAttribute('aria-pressed');
+    if (entry) {
+      tile.setAttribute('aria-pressed', String(id === entry.id));
+      tile.removeAttribute('aria-describedby');
+    } else {
+      tile.removeAttribute('aria-pressed');
+      tile.setAttribute('aria-describedby', id + '-description');
+    }
   }
   if (!entry) {
     const row = tiles.get(originRow);
@@ -328,6 +333,11 @@ for (const entry of experiences) {
   image.alt = '';
   const label = document.createElement('span');
   label.textContent = entry.accessibleName;
+  const description = document.createElement('small');
+  description.id = entry.id + '-description';
+  description.textContent = entry.description;
+  label.append(description);
+  tile.setAttribute('aria-describedby', description.id);
   tile.append(image, label);
   navigation.append(tile);
   tiles.set(entry.id, tile);
