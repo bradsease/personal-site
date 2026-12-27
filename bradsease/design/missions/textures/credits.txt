@@ -1,0 +1,12 @@
+Earth and Moon textures by Solar System Scope
+https://www.solarsystemscope.com/textures/
+Creative Commons Attribution 4.0 International
+https://creativecommons.org/licenses/by/4.0/
+
+The original 2K JPEG files are unchanged. The atlas combines the day, night
+and cloud maps and applies custom lighting and atmospheric shading at runtime.
+
+https://www.solarsystemscope.com/textures/download/2k_earth_daymap.jpg
+https://www.solarsystemscope.com/textures/download/2k_earth_nightmap.jpg
+https://www.solarsystemscope.com/textures/download/2k_earth_clouds.jpg
+https://www.solarsystemscope.com/textures/download/2k_moon.jpg

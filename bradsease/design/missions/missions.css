@@ -1,0 +1,239 @@
+@media screen {
+  .study, #scene-controls.missions {
+    font: 700 15px/1.4 Lato, sans-serif;
+    color: #f4f6ff;
+  }
+  .study {
+    pointer-events: none;
+    position: absolute;
+    inset: 0;
+    --muted: #b5bfdc;
+  }
+  .study button, .study a { pointer-events: auto; }
+  .study .eyebrow {
+    color: #b9c7ff;
+    font: 12px/1.5 ui-monospace, monospace;
+    text-transform: uppercase;
+    letter-spacing: .12em;
+  }
+  .study .eyebrow i, .metrics i {
+    display: inline-block;
+    height: 1px;
+    width: 24px;
+    background: #97a8e2;
+    vertical-align: middle;
+    margin: 0 5px;
+  }
+  .study h1 {
+    color: #f5f6ff;
+    font: bold clamp(32px, 4.65vw, 85px)/1.05 Lato, sans-serif;
+    letter-spacing: -.045em;
+    margin: 14px 0;
+    text-transform: none;
+  }
+  .study h2 {
+    font: bold clamp(15px, 1.25vw, 21px)/1.35 Lato, sans-serif;
+    margin: 0 0 16px;
+    color: #dce1ff;
+  }
+  .study p {
+    color: #bcc7df;
+    font: 300 clamp(14px, 1.13vw, 19px)/1.75 Merriweather, serif;
+    margin: 0;
+  }
+  .study .caption {
+    position: absolute;
+    top: 49%;
+    transform: translateY(-50%);
+    left: 6%;
+    width: 27%;
+    max-width: 465px;
+  }
+  .study .hint { margin-top: 28px; color: #939fc6; font-size: 14px; }
+  #portfolio .study .caption > button, #scene-controls.missions button {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    align-items: center;
+    padding: 8px 14px;
+  }
+  #portfolio .study .caption > button {
+    margin: 20px 0 0 -12px;
+    color: var(--blue);
+  }
+  #portfolio #scene-controls.missions svg { width: 20px; height: 20px; }
+  #viewport:has(.atlas) { background: radial-gradient(ellipse at 68% 54%, #172146, #080c1c 53%, #060811); }
+  .atlas .sky {
+    position: absolute;
+    transform: translate(-50%, -50%);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    box-shadow: 0 0 18px #66baff99, 0 0 70px #2389ff66, 0 0 160px #386cf242;
+    z-index: -1;
+  }
+  .atlas[data-place="moon"] .sky { box-shadow: 0 0 90px #cddfff29; }
+  #portfolio .callouts button {
+    position: absolute;
+    display: flex;
+    gap: 10px;
+    padding: 0 13px;
+    border: none;
+    background: none;
+    color: #f5f6ff;
+    font-size: clamp(14px, 1.21vw, 20px);
+    line-height: 1;
+    transform: translate(-21px,-50%);
+    text-shadow: 0 1px 5px black, 0 0 12px #000;
+    white-space: nowrap;
+    box-shadow: none;
+  }
+  #portfolio .callouts .west {
+    flex-direction: row-reverse;
+    transform: translate(calc(21px - 100%), -50%);
+  }
+  .callouts b {
+    box-sizing: border-box;
+    display: grid;
+    place-items: center;
+    width: 16px;
+    height: 16px;
+    background: #162442;
+    border-radius: 50%;
+    border: 1px solid;
+    color: var(--tint);
+    box-shadow: 0 0 10px currentColor;
+  }
+  .callouts b::after {
+    content: "";
+    border-radius: 50%;
+    width: 6px;
+    height: 6px;
+    background: currentColor;
+  }
+  #portfolio .callouts button:is([aria-pressed="true"],:hover,:focus-visible) { color: var(--amber); }
+  .callouts button:is([aria-pressed="true"],:hover,:focus-visible) b {
+    color: var(--amber);
+    box-shadow: 0 0 0 6px #ffcb9224, 0 0 14px #ffb756;
+  }
+  .study.stacked .caption {
+    width: auto;
+    top: auto;
+    bottom: max(13%, 94px);
+    left: 7%;
+    right: 7%;
+    max-width: none;
+    transform: none;
+  }
+  .study.stacked h1 { margin: 6px 0; }
+  .study.stacked h2 { font-size: 15px; margin-bottom: 6px; }
+  .study.stacked p { font-size: 14px; line-height: 1.55; }
+  .study.stacked .hint { margin-top: 12px; }
+  #portfolio .study.stacked .caption > button { position: absolute; right: 0; top: 16px; margin: 0; }
+  @media (max-width: 1024px), (max-height: 575px) {
+    .study .eyebrow { font-size: 10px; letter-spacing: .06em; }
+    .study .eyebrow i, .metrics i { width: 10px; }
+    .study .caption { width: 29%; left: 4%; }
+    .study p { font-size: 13px; line-height: 1.5; }
+    #portfolio #scene-controls.missions button { padding: 7px 10px; }
+  }
+  @media (max-height: 670px) {
+    .study .hint, .study .caption h2 { display: none; }
+    .study .caption { top: 51%; }
+    .study h1 { margin: 6px 0; }
+    .study.stacked p { font-size: 12px; line-height: 1.5; }
+    #portfolio .study .caption > button { margin-top: 6px; }
+  }
+  .atlas .credits {
+    position: absolute;
+    bottom: 24px;
+    right: 22px;
+    font-size: 12px;
+    color: #929fbe;
+    text-decoration: none;
+  }
+  .atlas .credits:hover { color: white; }
+  @media (max-width: 740px) {
+    .atlas .credits { font-size: 10px; right: 12px; bottom: 4px; }
+  }
+  @media (max-width: 370px) {
+    .atlas .caption > button span { display: none; }
+    #portfolio .atlas.stacked .caption > button { top: 12px; }
+  }
+  @media (max-height: 365px) {
+    .study:not(.stacked) .caption { width: 31%; }
+    .study:not(.stacked) .copy p { font-size: 11px; line-height: 1.35; }
+    .study:not(.stacked) .copy h1 { font-size: 24px; }
+    #portfolio .study .caption > button { margin-top: 0; }
+    #portfolio #scene-controls.missions { bottom: 8px; }
+  }
+  .atlas .metrics { margin-top: 16px; color: #c5d9ff; font-size: clamp(13px,1.1vw,18px); }
+  .atlas .leader {
+    position: absolute;
+    height: 1px;
+    opacity: .72;
+    background: currentColor;
+    transform-origin: left center;
+    z-index: 0;
+  }
+  #portfolio .atlas .callouts button { z-index: 1; }
+  .atlas .earth-tag, .atlas .l2-tag {
+    position: absolute;
+    width: max-content;
+    transform: translate(-50%, 12px);
+    text-shadow: 0 1px 6px #000;
+    color: #c4dcff;
+  }
+  .atlas .l2-tag { color: var(--amber); }
+  .atlas .earth-tag::before, .atlas .l2-tag::before {
+    content: "";
+    position: absolute;
+    border-radius: 50%;
+    width: 7px;
+    height: 7px;
+    left: 50%;
+    transform: translate(-50%,-50%);
+    top: -12px;
+    background: currentColor;
+    box-shadow: 0 0 15px currentColor;
+  }
+  .atlas .earth-tag::before { background: #5ba3ff; }
+  @media (max-height: 475px), (max-width: 350px) {
+    .atlas .earth-tag, .atlas .l2-tag { font-size: 12px; transform: translate(-50%, 8px); }
+    .atlas .earth-tag::before, .atlas .l2-tag::before { top: -8px; }
+  }
+  .forecast { color: #adbbdd; margin-top: 18px; font-size: 14px; }
+  .forecast-date { font-variant-numeric: tabular-nums; color: white; }
+  .atlas[data-place="l2"] .hint { display: none; }
+  .atlas.stacked .forecast, .atlas.stacked .metrics { margin-top: 9px; }
+  @media (max-width: 520px) {
+    #portfolio #scene-controls.missions button { font-size: 14px; gap: 5px; padding: 6px 8px; }
+    #portfolio #scene-controls.missions svg { width: 17px; height: 17px; }
+  }
+  @media (max-width: 350px) {
+    #portfolio #scene-controls.missions button { padding: 5px; }
+    #portfolio #scene-controls.missions svg { display: none; }
+  }
+  @media (max-height: 650px), (max-width: 860px) {
+    .forecast { margin-top: 10px; font-size: 12px; }
+    .atlas .metrics { margin-top: 8px; }
+    .atlas .metrics i { width: 9px; margin: 0 3px; }
+  }
+  @media (max-height: 480px) {
+    .atlas .metrics { font-size: 12px; }
+    .atlas[data-place="l2"] .caption:has(.distance) p { display: none; }
+  }
+  #portfolio .atlas[data-place="l2"] h1 { font-size: clamp(29px,4.1vw,70px); }
+  @media (max-height: 670px) {
+    #portfolio .atlas .copy h1 { font-size: 28px; }
+  }
+  @media (max-height: 395px) {
+    #portfolio .atlas .copy h1 { font-size: 24px; }
+    .atlas .copy p { font-size: 11px; line-height: 1.4; }
+    #portfolio .atlas .caption > button { padding: 4px 9px; margin-top: 0; }
+  }
+  @media (max-height: 710px) and (orientation: portrait) {
+    .atlas[data-place="l2"] .caption h2 { display: none; }
+    .atlas[data-place="l2"] .copy p { font-size: 12px; line-height: 1.45; }
+    .atlas[data-place="l2"] .caption { bottom: 84px; }
+  }
+}
