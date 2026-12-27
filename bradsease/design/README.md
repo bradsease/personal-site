@@ -10,6 +10,10 @@ The [color viewer](palettes.html) opens on Twilight. The motion mockup retains t
 
 These are design studies outside the published site. The profile and contact icons are visual references in the mockup. The public homepage keeps its working links. All scenarios use synthetic data; the illustrations make no claims about particular missions.
 
+The [navigation study](navigation.html) opens on the scroll gallery. Scroll or select the down arrow at the horizon. Choose a row to see its icon move into the current scene switcher. Home returns to the profile, and Escape restores focus to the original link. The study uses stills and leaves browser history alone. The other two concepts remain available for comparison.
+
+For production, build the gallery and switcher from the same experience registry. Scrolling stays on the homepage. Choosing a row opens the existing scene fragment, and switching scenes replaces that history entry so Back can return to the gallery in one step. Direct scene links still return to the profile. Keep the existing scene controls and let Escape cancel an active placement before exiting.
+
 ## Twilight palette
 
 Use the same color roles for the homepage, controls and scene artwork. The color viewer pairs **Twilight** on the homepage with **Iris** for buttons and scenes.

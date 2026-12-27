@@ -1,0 +1,353 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Brad Sease · Experience navigation study</title>
+<style>
+  @font-face {font-family:Lato; font-weight:700; src:url(../index/public/fonts/lato-bold.woff2)}
+  @font-face {font-family:Solid; src:url(../index/public/fonts/icons-solid.woff2)}
+  @font-face {font-family:Brands; src:url(../index/public/fonts/icons-brands.woff2)}
+  :root {color-scheme:light dark}
+  body {margin:0}
+  #study {
+    --quiet:var(--muted-foreground, color-mix(in srgb, CanvasText 72%, Canvas));
+    font:14px/1.45 var(--font-sans, system-ui, sans-serif);
+    color:var(--foreground, CanvasText); max-width:960px; margin:0 auto;
+  }
+  #study * {box-sizing:border-box}
+  #study [hidden] {display:none}
+  #study button, #study a {
+    margin:0; color:inherit; font:inherit; padding:0; border:0; background:none;
+    text-decoration:none; cursor:pointer; touch-action:manipulation;
+  }
+  #study :focus-visible {outline:2px solid var(--ring, #8595f8); outline-offset:2px}
+  #options {
+    display:flex; margin:0 0 12px; gap:12px;
+    border-bottom:1px solid var(--border, color-mix(in srgb, CanvasText 18%, Canvas));
+  }
+  #options button {flex:1; min-height:44px; color:var(--quiet); border-bottom:2px solid transparent}
+  #options button:hover {color:inherit}
+  #options [aria-pressed=true] {border-color:currentColor; color:inherit; font-weight:600}
+  #hint {margin:10px auto 0; color:var(--quiet); font-size:13px; text-align:center; text-wrap:balance}
+
+  #frame {
+    --size:200px; --height:540px; --accent:#a6afff; --muted:#b6bddd;
+    --sheet:url(views.webp);
+    container-type:inline-size; overflow:hidden; border-radius:var(--radius,12px);
+    background:#13162a; color:#f5f5ff; font:700 16px/1.4 Lato, sans-serif;
+    position:relative; isolation:isolate;
+  }
+  #frame :focus-visible {outline-color:var(--accent)}
+  #frame a:hover, #frame button:hover {color:var(--accent)}
+  #pages {height:var(--height); overflow:auto; scroll-snap-type:y mandatory; scrollbar-width:none}
+  #pages::-webkit-scrollbar {display:none}
+  #profile, #gallery {position:relative; margin:0; min-height:var(--height); scroll-snap-align:start}
+  #profile {
+    display:flex; flex-direction:column; align-items:center; justify-content:center;
+    text-align:center; padding:30px 12px; isolation:isolate; overflow:hidden;
+  }
+  #profile h1 {font:700 32px/36px Lato,sans-serif; margin:28px 0 10px; color:inherit}
+  #profile h2 {font:700 24px/32px Lato,sans-serif; margin:0; color:var(--muted)}
+  #portrait, #orbit img {display:block; width:var(--size); border-radius:50%}
+  #contacts {display:flex; justify-content:center; gap:12px; margin-top:26px; color:#d2d7fa}
+  #contacts a {display:grid; place-items:center; width:44px; height:44px; font:32px/1 Solid}
+  #contacts .brand {font-family:Brands}
+  #sky {position:absolute; inset:0; z-index:-1; width:100%; height:100%}
+  [data-option=inline] #sky {display:none}
+  #frame[data-option=orbit] #profile {background:radial-gradient(ellipse at 50% 31%,#24294d,transparent 60%)}
+
+  /* One link covers the portrait, the spacecraft and its label. */
+  #orbit {width:var(--size); position:relative; border-radius:50%}
+  #orbit svg {position:absolute; inset:0 auto auto -50%; width:200%; overflow:visible; pointer-events:none}
+  #orbit #satellite {pointer-events:all}
+  #orbit img {position:relative}
+  #orbit span {
+    position:absolute; left:111%; top:-12%; font-size:15px; white-space:nowrap;
+    color:#c3caff; transition:transform .25s;
+  }
+  #satellite {filter:drop-shadow(0 0 6px #a6afff85)}
+  #orbit:is(:hover,:focus-visible) span {color:white; transform:translate(3px,2px)}
+  #orbit:is(:hover,:focus-visible) #satellite {filter:drop-shadow(0 0 9px #cbd3ff)}
+  #sentence {color:var(--muted); max-width:365px; margin:24px auto 0; line-height:1.9; text-wrap:balance}
+  #sentence a {color:#ccd1ff; text-decoration:underline; text-underline-offset:4px; text-decoration-color:#747fc8; white-space:nowrap}
+  #sentence a:hover {color:white; text-decoration-color:currentColor}
+
+  #frame[data-option=scroll] #profile {padding-bottom:108px}
+  #explore, #up {display:grid; place-items:center; width:48px; height:48px}
+  #explore {position:absolute; bottom:6px; filter:drop-shadow(0 2px 4px #0b0d1b)}
+  #explore svg, #up svg {width:24px; transition:transform .25s}
+  #explore:is(:hover,:focus-visible) svg {transform:translateY(4px)}
+  #up:is(:hover,:focus-visible) svg {transform:translateY(-4px)}
+  #horizon {
+    position:absolute; bottom:-173px; width:150%; height:220px; z-index:-1;
+    border-radius:50%; border-top:1px solid #e0edff; background:
+      repeating-radial-gradient(ellipse at 50% 100%,transparent 0 11px,#9eaeff30 12px,transparent 13px 23px),
+      linear-gradient(#4b639b,#192243 21%,#0b0d1b 35%);
+    box-shadow:0 -1px 5px #91c2ff,0 -5px 22px #5f8aff85,0 -25px 65px #596aff36;
+  }
+  #gallery {background:#0b0d1b; display:grid; grid-template-rows:60px repeat(3,1fr)}
+  #gallery header {
+    display:flex; align-items:center; justify-content:space-between; padding:0 5%;
+  }
+  #gallery header button {margin-right:-12px; color:#c3caff}
+  #gallery a {
+    position:relative; isolation:isolate; overflow:hidden; display:flex; align-items:center;
+    padding:0 5%; border-top:1px solid #303655; font-size:clamp(18px,3.7cqw,25px);
+  }
+  #gallery a::before {
+    content:""; position:absolute; inset:0; background:linear-gradient(90deg,#101326 10%,#101326e6 36%,transparent 68%); z-index:-1;
+  }
+  #gallery a::after {content:"↗"; margin-left:auto; font-size:20px}
+  #gallery a:hover .art, #gallery a:focus-visible .art {scale:1.06}
+  #gallery a:focus-visible {outline-offset:-4px}
+  #explore svg, #up svg, #gallery a svg, #switcher svg {
+    display:block; fill:none; stroke:currentColor; stroke-width:1.5;
+    stroke-linecap:round; stroke-linejoin:round;
+  }
+  #gallery a svg {width:30px; flex:none; color:#c3caff; margin-right:16px}
+  /* Window onto each quadrant of the 1744 × 1216 reference, excluding its controls. */
+  .art {
+    display:block; position:absolute; left:50%; top:50%; translate:-50% -50%;
+    background-image:var(--sheet); background-size:201.852% auto;
+    background-position:100% 10.31%; width:100%; aspect-ratio:864/440;
+    mask-image:linear-gradient(transparent,#000 11% 89%,transparent);
+  }
+  [data-scene=telescope] .art {background-position:0 89.69%}
+  [data-scene=simulation] .art {background-position:100% 89.69%}
+  #gallery .art {
+    left:74%; z-index:-2; width:max(55%,400px); transition:scale .4s;
+    mask-image:linear-gradient(90deg,transparent,#000 22% 78%,transparent);
+  }
+  #gallery [data-scene=telescope] .art {width:max(83%,520px); left:68%}
+  #scene {position:relative; overflow:hidden; height:var(--height); background:#0b0d1b}
+  #scene .art {width:clamp(530px,100%,830px)}
+  #switcher {
+    position:absolute; top:18px; left:18px; display:flex; gap:2px; padding:4px;
+    color:#d9deff; border:1px solid #41496b; border-radius:15px;
+    background:#121524ed; box-shadow:0 4px 24px #0003;
+  }
+  #switcher button {
+    display:grid; place-items:center; width:44px; height:44px;
+    border:1px solid transparent; border-radius:10px;
+  }
+  #switcher svg {width:24px; height:24px}
+  #switcher #home {margin-right:6px; border-right-color:#41496b}
+  #switcher button:hover {color:#f5f5ff; background:#a6afff14}
+  #switcher [aria-pressed=true] {border-color:#7279b0; background:#a6afff22}
+  #switcher [aria-pressed=true] svg {filter:drop-shadow(0 0 6px #a6afff70)}
+  @container (max-width:540px) {
+    #pages, #scene {--size:132px; --height:490px}
+    #profile h1 {font-size:30px; line-height:34px}
+    #profile h2 {font-size:20px; line-height:28px}
+    #contacts {gap:6px; margin-top:20px}
+    #orbit span {font-size:14px; left:96%; top:-12%}
+    #sentence {font-size:15px; max-width:300px}
+    #gallery .art {width:326px; left:80%}
+    #gallery a::before {background:linear-gradient(90deg,#101326 4%,#101326e6 45%,transparent 84%)}
+    #gallery a::after {display:none}
+    #gallery a svg {width:24px; margin-right:10px}
+    #switcher {top:10px; left:10px}
+    #scene .art {width:125%}
+    #scene[data-scene=simulation] .art {width:162%}
+    #scene[data-scene=telescope] .art {width:204%}
+  }
+  @media (max-width:420px) {
+    #options {gap:4px; font-size:13px}
+  }
+  @media (prefers-reduced-motion:reduce) {
+    #study * {transition:none}
+  }
+</style>
+<main id="study">
+  <nav id="options" aria-label="Compare homepage designs">
+    <button value="orbit" aria-pressed="false">Portrait orbit</button>
+    <button value="inline" aria-pressed="false">Inline links</button>
+    <button value="scroll" aria-pressed="true">Scroll gallery</button>
+  </nav>
+  <div id="frame" data-option="scroll">
+    <div id="pages">
+      <section id="profile" aria-label="Profile">
+        <canvas id="sky" aria-hidden="true"></canvas>
+        <img id="portrait" alt="Brad Sease" src="../index/public/images/profile_pic.png">
+        <a id="orbit" hidden href="#gnc" data-scene="gnc" aria-label="Explore experiences, starting with spacecraft pointing">
+          <svg viewBox="0 0 400 200" aria-hidden="true">
+            <ellipse cx="200" cy="108" rx="186" ry="56" transform="rotate(-18 200 108)"
+              fill="none" stroke="#838dcc" stroke-dasharray="3 5"/>
+          </svg>
+          <img src="../index/public/images/profile_pic.png" alt="">
+          <svg viewBox="0 0 400 200" aria-hidden="true">
+            <g transform="rotate(-18 200 108)">
+              <path d="M14 108a186 56 0 0 0 372 0" fill="none" stroke="#c5ceff" stroke-width="1.35"/>
+              <circle cx="38" cy="135.5" r="4" fill="#ffcf8e"/>
+              <g id="satellite" transform="translate(374 88) rotate(-15)" stroke="#e3e9ff" stroke-width="1.4">
+                <rect x="-39" y="-34" width="78" height="68" fill="transparent" stroke="none"/>
+                <path d="M-24 0h48" stroke-width="4"/>
+                <path fill="#586eb5" d="M-36-8h21V8h-21zM15-8h21V8H15z"/>
+                <path d="M-29-8V8m7-16V8M22-8V8m7-16V8M-36 0h21m30 0h21" stroke-width=".7"/>
+                <path d="M0-10v-7" /><circle cy="-17" r="1.3" fill="#fff"/>
+                <rect x="-9" y="-11" width="18" height="22" rx="2" fill="#cdd7fa"/>
+                <path d="M-9 5H9" stroke="#e6a966" stroke-width="4"/>
+                <circle cy="-3" r="4" fill="#1a2042"/><path d="M-5 11v4H5v-4" fill="#7985c4"/>
+              </g>
+            </g>
+          </svg>
+          <span>Explore ↘</span>
+        </a>
+        <h1>Brad Sease, PhD</h1>
+        <h2>Aerospace Engineer</h2>
+        <p id="sentence" hidden>
+          Try <a href="#gnc" data-scene="gnc">pointing a spacecraft</a>,
+          <a href="#telescope" data-scene="telescope">capturing star trails</a>
+          or <a href="#simulation" data-scene="simulation">planning an orbit</a>.
+        </p>
+        <nav id="contacts" aria-label="Contact links">
+          <a href="mailto:contact@bradsease.com" aria-label="Email">&#xf0e0;</a>
+          <a href="https://researchgate.net/profile/Brad_Sease" aria-label="ResearchGate">&#xf19d;</a>
+          <a class="brand" href="https://github.com/bradsease" aria-label="GitHub">&#xf09b;</a>
+          <a class="brand" href="https://linkedin.com/in/bradsease/" aria-label="LinkedIn">&#xf08c;</a>
+          <a href="https://keybase.io/bradsease" aria-label="Keybase">&#xf084;</a>
+        </nav>
+        <div id="horizon"></div>
+        <a href="#gallery" id="explore" aria-label="Explore simulations">
+          <svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 1v19m-7-7 7 7 7-7" stroke="currentColor" stroke-width="1.8" fill="none"/></svg>
+        </a>
+      </section>
+      <section id="gallery" aria-label="Simulations">
+        <header><strong>Simulations</strong><button id="up" aria-label="Back to profile">
+          <svg viewBox="0 0 22 22" aria-hidden="true"><path d="M11 21V2m-7 7 7-7 7 7"/></svg>
+        </button></header>
+        <a href="#gnc" data-scene="gnc"><i class="art"></i><svg viewBox="0 0 24 24" aria-hidden="true"><g transform="rotate(-34 12 12)"><rect x="9" y="8.5" width="6" height="7" rx="1"/><path d="M9 12H7m8 0h2M1 9h6v6H1zM17 9h6v6h-6zM4 9v6m16-6v6M10.5 16v1h3v-1"/><path stroke="#a6afff" d="M12 19v2m-2 1h4M4 7a10 10 0 0 1 13-3"/></g></svg>
+          <span>Spacecraft pointing</span></a>
+        <a href="#telescope" data-scene="telescope"><i class="art"></i><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3q0 5-4 5 4 0 4 5 0-5 4-5-4 0-4-5Z"/><path stroke="#a6afff" d="m3 19 17-14M8 19l9-7"/><path d="M18 16v5m-2.5-2.5h5M14 3h.2M2 15h.1"/></svg>
+          <span>Telescope imaging</span></a>
+        <a href="#simulation" data-scene="simulation"><i class="art"></i><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="7.6"/><path stroke="#a6afff" d="M5 11C-5 22 8 18 15 14S26 3 18 7"/><circle cx="17" cy="13" r="1.3" fill="currentColor"/><path d="M11 4.5Q6 8 10 13"/></svg>
+          <span>Orbit simulation</span></a>
+      </section>
+    </div>
+    <section id="scene" aria-label="Experience preview" hidden>
+      <i class="art"></i>
+      <nav id="switcher" aria-label="Interactive experiences">
+        <button id="home" aria-label="Home" title="Home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 11 9-8 9 8v10h-6v-7H9v7H3Z"/></svg></button>
+      </nav>
+    </section>
+  </div>
+  <p id="hint" aria-live="polite"></p>
+</main>
+<script>
+  const $ = selector => document.querySelector(selector);
+  const frame = $('#frame'), pages = $('#pages'), scene = $('#scene');
+  const links = [...document.querySelectorAll('#gallery a')];
+  const reduced = matchMedia('(prefers-reduced-motion:reduce)');
+  const hints = {
+    orbit: 'Select the portrait or satellite to enter spacecraft pointing. Use the icons to switch scenes.',
+    inline: 'Choose any underlined phrase to open that experience directly.',
+    scroll: 'Scroll or select the down arrow to see the gallery.',
+    gallery: 'Choose a scene to preview it. Scroll up to return to the profile.'
+  };
+  let source;
+
+  function updateHint() {
+    if (!scene.hidden) return;
+    const key = pages.scrollTop > pages.clientHeight / 2 ? 'gallery' : frame.dataset.option;
+    if ($('#hint').textContent !== hints[key]) $('#hint').textContent = hints[key];
+  }
+  pages.addEventListener('scroll', updateHint);
+  function compare(option) {
+    frame.dataset.option = option;
+    for (const button of document.querySelectorAll('#options button')) {
+      button.setAttribute('aria-pressed', button.value === option);
+    }
+    $('#orbit').hidden = option !== 'orbit';
+    $('#portrait').hidden = option === 'orbit';
+    $('#sentence').hidden = option !== 'inline';
+    $('#explore').hidden = $('#horizon').hidden = $('#gallery').hidden = option !== 'scroll';
+    scene.hidden = true;
+    pages.hidden = false;
+    pages.scrollTop = 0;
+    updateHint();
+  }
+  function scrollPage(down) {
+    pages.scrollTo({top:down ? $('#gallery').offsetTop : 0, behavior:reduced.matches ? 'instant' : 'smooth'});
+    $(down ? '#up' : '#explore').focus({preventScroll:true});
+  }
+  // Reuse the gallery icons in the same order as the site's scene switcher.
+  const switches = links.map(link => {
+    const button = document.createElement('button');
+    button.dataset.scene = link.dataset.scene;
+    button.title = link.querySelector('span').textContent;
+    button.setAttribute('aria-label', button.title);
+    button.append(link.querySelector('svg').cloneNode(true));
+    button.onclick = () => show(button.dataset.scene);
+    $('#switcher').append(button);
+    return button;
+  });
+  function show(id) {
+    const entering = scene.hidden;
+    const animate = entering && !reduced.matches && source.closest('#gallery');
+    const before = animate && links.map(link => link.querySelector('svg').getBoundingClientRect());
+    pages.hidden = true;
+    scene.hidden = false;
+    scene.dataset.scene = id;
+    switches.forEach((button, index) => {
+      const selected = button.dataset.scene === id;
+      button.setAttribute('aria-pressed', selected);
+      if (selected) $('#hint').textContent = button.title + ' preview. Switch scenes above or press Escape to return.';
+      if (!animate) return;
+      const icon = button.querySelector('svg');
+      const start = before[index], end = icon.getBoundingClientRect();
+      const x = start.left - end.left + (start.width - end.width) / 2;
+      const y = start.top - end.top + (start.height - end.height) / 2;
+      icon.animate([
+        {transform:`translate(${x}px,${y}px) scale(${start.width / end.width})`},
+        {transform:'none'}
+      ], {duration:340, easing:'cubic-bezier(.22,.72,.24,1)'});
+    });
+    if (entering) $('#home').focus({preventScroll:true});
+  }
+  function leave(home) {
+    scene.hidden = true;
+    pages.hidden = false;
+    const gallery = source.closest('#gallery');
+    pages.scrollTop = gallery && !home ? gallery.offsetTop : 0;
+    (home && gallery ? $('#explore') : source).focus({preventScroll:true});
+    updateHint();
+  }
+  for (const button of document.querySelectorAll('#options button')) {
+    button.onclick = () => compare(button.value);
+  }
+  for (const link of document.querySelectorAll('#pages a[data-scene]')) {
+    link.onclick = event => {
+      event.preventDefault();
+      source = link;
+      show(link.dataset.scene);
+    };
+  }
+  $('#explore').onclick = event => {event.preventDefault(); scrollPage(true)};
+  $('#up').onclick = () => scrollPage(false);
+  $('#home').onclick = () => leave(true);
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    if (!scene.hidden) leave(false);
+    else if (pages.scrollTop > 0) scrollPage(false);
+  });
+
+  // Keep the star field fixed when switching between concepts.
+  const sky = $('#sky');
+  new ResizeObserver(() => {
+    const {width, height} = sky.getBoundingClientRect();
+    if (!width || !height) return;
+    sky.width = width * 2;
+    sky.height = height * 2;
+    const ctx = sky.getContext('2d');
+    let seed = 19;
+    const random = () => (seed = seed * 16807 % 2147483647) / 2147483647;
+    for (let i = 0; i < width * height / 1800; i++) {
+      ctx.fillStyle = 'rgba(198,211,255,' + (.15 + random() * .58) + ')';
+      ctx.beginPath();
+      ctx.arc(random()*sky.width, random()*sky.height, .55 + random()**4 * 1.8, 0, Math.PI*2);
+      ctx.fill();
+    }
+  }).observe(sky);
+  compare('scroll');
+</script>
+</html>
