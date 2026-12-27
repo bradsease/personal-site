@@ -16,9 +16,9 @@ Open the [navigation study](navigation.html) directly. Scroll or select the arro
 
 Missions replaces the orbit simulation in this study. Choose LEO, GEO, Moon or L2 and select a mission name. Switching scenes preserves the selected view and mission. Escape closes a mission detail first, then returns to the original gallery row. Home goes straight to the profile. The study uses stills and leaves browser history alone.
 
-The four JPEGs in `missions/` are paused atlas renders with interactive labels added by the study. Earth and Moon textures by [Solar System Scope](https://www.solarsystemscope.com/textures/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See the [texture credits](missions/textures/credits.txt) for rendering changes and the [atlas instructions](missions/README.md) for live playback.
+The three JPEGs in `missions/` and `../index/public/images/missions.jpg` are paused atlas renders with interactive labels added by the study. Earth and Moon textures by [Solar System Scope](https://www.solarsystemscope.com/textures/) under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). See the [texture credits](../index/public/js/scenes/missions/textures/credits.txt) for rendering changes and the [atlas instructions](missions/README.md) for live playback.
 
-For production, build the gallery and switcher from the same experience registry. Scrolling stays on the homepage. Choosing a row opens the existing scene fragment, and switching scenes replaces that history entry so Back can return to the gallery in one step. Direct scene links still return to the profile. Keep the existing scene controls and let Escape cancel an active placement before exiting.
+The homepage builds the gallery and switcher from the same experience registry. Scrolling stays on the homepage. Choosing a row opens the existing scene fragment, and switching scenes replaces that history entry so Back can return to the gallery in one step. Direct scene links still return to the profile. Escape closes an open mission detail before exiting. See the [site guide](../README.md) for the current implementation. The original specification below describes the earlier launch buttons and station-access simulation.
 
 ## Twilight palette
 

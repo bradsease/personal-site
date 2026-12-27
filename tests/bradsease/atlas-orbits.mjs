@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { atDay, days, earth, epoch, orbits, position, rad, tau, trajectory }
-  from '../../bradsease/design/missions/orbits.js';
-import { missions } from '../../bradsease/design/missions/data.js';
+  from '../../bradsease/index/public/js/scenes/missions/orbits.js';
+import { missions } from '../../bradsease/index/public/js/scenes/missions/data.js';
 
 const close = (a,b,tolerance = 1e-6) => assert.ok(Math.abs(a-b) < tolerance, `${a} ≠ ${b}`);
 

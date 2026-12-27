@@ -33,7 +33,7 @@
   #frame {
     --size:200px; --height:540px; --accent:#a6afff; --muted:#b6bddd;
     --sheet:url(views.webp);
-    --earth:url(missions/earth.jpg);
+    --earth:url(../index/public/images/missions.jpg);
     container-type:inline-size; overflow:hidden; border-radius:var(--radius,12px);
     background:#13162a; color:#f5f5ff; font:700 16px/1.4 Lato, sans-serif;
     position:relative; isolation:isolate;
@@ -358,7 +358,7 @@
     pages.scrollTo({top:down ? $('#gallery').offsetTop : 0, behavior:reduced.matches ? 'instant' : 'smooth'});
     $(down ? '#up' : '#explore').focus({preventScroll:true});
   }
-  // Paused views from missions/atlas.js. Positions are leader endpoints in the
+  // Paused views from js/scenes/missions/index.js. Positions are leader endpoints in the
   // 690 × 486 capture area. Keep the names interactive at every screen size.
   const views = {
     earth: {

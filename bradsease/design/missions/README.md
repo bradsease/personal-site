@@ -1,14 +1,14 @@
 # Orbital atlas
 
 Run `python3 bradsease/design/missions/serve.py` from the repository root,
-then visit [the preview](http://localhost:8001/). The server listens on all
-IPv4 interfaces for internal review. Stop it with Ctrl+C. It replaces the
-third experience in a temporary copy of the portfolio. The published site
-stays unchanged. The preview needs WebGL 2 and loads all assets locally.
+then visit [the atlas](http://127.0.0.1:8001/#missions) or open
+[the homepage](http://127.0.0.1:8001/) and select Missions in the Experience gallery.
+The server listens on loopback. Stop it with Ctrl+C. The atlas needs WebGL 2
+and loads all assets locally.
 
 Choose LEO, GEO, Moon or L2. Drag the scene or use arrow keys with the
 canvas focused to inspect the geometry. Select a name to highlight a path.
-Escape closes the detail first, then returns to the profile. Pause freezes
+Escape closes the detail first, then returns to the gallery or profile. Pause freezes
 the clock while keeping camera controls available. The L2 forecast date
 advances automatically during playback.
 
@@ -45,7 +45,7 @@ GOES East and West slots at 75.2° W and 137° W. The two GOES spacecraft share
 one equatorial ring.
 
 TDRS-13 (NORAD 42915) is part of NASA’s Tracking and Data Relay Satellite System.
-Its [archived track](tdrs13.js) uses the TDRS-13 samples from commit `a839970`,
+Its [archived track](../../index/public/js/scenes/missions/tdrs13.js) uses the TDRS-13 samples from commit `a839970`,
 which also contains the source elements and SGP4 generator. The atlas replays
 one sidereal day starting at 00:00 UTC on December 27, 2026. Positions are
 interpolated between samples in an inertial frame aligned with Greenwich at
@@ -54,7 +54,7 @@ caption reports mean altitude and the catalog inclination for this snapshot.
 
 ## Sun–Earth L2
 
-[forecast.js](forecast.js) contains daily geometric positions from
+[forecast.js](../../index/public/js/scenes/missions/forecast.js) contains daily geometric positions from
 [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/app.html), retrieved
 December 26, 2026. These are predictions for February 1, 2027 through
 February 1, 2028, sampled at midnight TDB. This interval lies inside both
@@ -75,5 +75,5 @@ with Python 3.12+ and network access. Horizons revises its forecasts and
 coverage over time. The preview uses the checked-in snapshot.
 
 Run `node --test tests/bradsease/atlas-orbits.mjs` for geometry and forecast
-checks. See [texture credits](textures/credits.txt) for Solar System Scope
-licensing and [data.js](data.js) for the mission sources.
+checks. See [texture credits](../../index/public/js/scenes/missions/textures/credits.txt) for Solar System Scope
+licensing and [data.js](../../index/public/js/scenes/missions/data.js) for the mission sources.

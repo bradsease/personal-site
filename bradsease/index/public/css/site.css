@@ -317,16 +317,63 @@ img {
   #portfolio > .footer {
     display: none;
   }
-  #portfolio #profile {
-    margin: 0;
-    padding: 28px 0 44px;
+  #profile {
+    position: relative;
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
+    overflow-x: hidden;
+    scroll-snap-type: y mandatory;
+    scrollbar-width: none;
+  }
+  #profile::-webkit-scrollbar { display: none; }
+  #identity, #launch {
+    min-height: 100%;
+    scroll-snap-align: start;
+  }
+  #identity {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    padding: max(28px, env(safe-area-inset-top)) 12px calc(86px + env(safe-area-inset-bottom));
+  }
+  #identity::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 auto auto 0;
+    width: 1px;
+    height: 1px;
+    border-radius: 50%;
+    box-shadow: var(--stars);
+  }
+  #identity::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    width: 150%;
+    height: clamp(180px, 32vw, 460px);
+    top: calc(100% - 47px - env(safe-area-inset-bottom));
+    border-radius: 50%;
+    border-top: 1px solid #e0edff;
+    background:
+      repeating-radial-gradient(ellipse at 50% 100%, transparent 0 11px, #9eaeff30 12px, transparent 13px 23px),
+      linear-gradient(#4b639b, #192243 48px, #0b0d1b 80px);
+    box-shadow: 0 -1px 5px #91c2ff, 0 -5px 22px #5f8aff85, 0 -25px 65px #596aff36;
+  }
+  #portfolio #explore, #portfolio #up {
+    width: 48px;
+    height: 48px;
+    color: var(--heading);
+  }
+  #explore {
+    position: absolute;
+    bottom: calc(6px + env(safe-area-inset-bottom));
+    filter: drop-shadow(0 2px 4px #0b0d1b);
   }
   #portfolio .avatar img {
     display: block;
     margin: 0 auto;
-  }
-  #launch {
-    min-height: 72px;
   }
   #portfolio .about h1 {
     margin-top: 28px;
@@ -336,7 +383,7 @@ img {
     align-items: center;
     justify-content: center;
     gap: 12px;
-    margin: 26px 0 30px;
+    margin: 26px 0 0;
   }
   #portfolio .about li a {
     display: grid;
@@ -409,23 +456,93 @@ img {
     gap: 2px;
     color: #d9deff;
   }
+  #launch {
+    display: flex;
+    flex-direction: column;
+    background: #0b0d1b;
+    font-family: Lato, sans-serif;
+    --gutter: max(5%, env(safe-area-inset-left), env(safe-area-inset-right));
+  }
+  #launch header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: env(safe-area-inset-top) var(--gutter) 0;
+    min-height: calc(clamp(60px, 10dvh, 100px) + env(safe-area-inset-top));
+  }
+  #gallery-title { margin: 0; font-size: clamp(18px, 2.5vw, 24px); }
   #launch #experiences {
-    gap: 12px;
+    flex: 1;
+    display: grid;
+    align-items: stretch;
+    grid-auto-rows: minmax(92px, 1fr);
+    grid-template-columns: 100%;
+    gap: 0;
+    padding-bottom: env(safe-area-inset-bottom);
   }
   #launch #experiences button {
-    width: min(116px, 27vw);
-    height: 72px;
-    border: 1px solid #41496b;
-    border-radius: 15px;
-    background: radial-gradient(ellipse at 45% 110%, #333668, transparent 74%), #12172b;
+    display: flex;
+    align-items: center;
+    position: relative;
+    isolation: isolate;
+    gap: clamp(10px, 2vw, 24px);
+    padding: 0 var(--gutter);
+    border: 0;
+    border-top: 1px solid #303655;
+    border-radius: 0;
+    color: var(--heading);
+    font: 700 clamp(21px, 3.5vw, 40px) Lato, sans-serif;
   }
-  #launch #experiences button:hover {
-    border-color: var(--accent);
+  #launch #experiences button::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    background: linear-gradient(90deg, #101326 10%, #101326e6 36%, transparent 68%);
+  }
+  #launch #experiences button::after {
+    content: "↗";
+    margin-left: auto;
+    font-size: .85em;
+  }
+  #launch #experiences img {
+    position: absolute;
+    z-index: -2;
+    left: 74%;
+    translate: -50% 0;
+    width: min(58%, 92dvh);
+    height: 100%;
+    max-width: none;
+    object-fit: cover;
+    mask-image: linear-gradient(90deg, transparent, #000 22% 78%, transparent);
+  }
+  #launch #experiences [data-experience=missions] img {
+    width: min(55%, 58dvh);
+  }
+  #launch #experiences [data-experience=telescope] img {
+    filter: brightness(1.35);
   }
   #launch #experiences svg {
-    width: 42px;
-    height: 42px;
-    stroke-width: 1.15;
+    width: clamp(24px, 4vw, 44px);
+    height: auto;
+    color: #c3caff;
+  }
+  #launch #experiences button:is(:focus-visible, :hover) { color: var(--accent); }
+  #launch #experiences button:focus-visible { outline-offset: -4px; }
+  .live #experiences :is(img, span) { display: none; }
+  @media (max-width: 768px) {
+    #portfolio .avatar img { width: 132px; }
+    #portfolio .about ul { gap: 6px; }
+    #launch #experiences img, #launch #experiences [data-experience=missions] img {
+      left: 76%;
+      width: min(84%, 90dvh);
+    }
+    #launch #experiences [data-experience=missions] img { width: min(84%, 58dvh); }
+    #launch #experiences [data-experience=telescope] img { object-position: 32% center; }
+    #launch #experiences button::before {
+      background: linear-gradient(90deg, #101326 4%, #101326e6 40%, transparent 75%);
+    }
+    #launch #experiences button::after { display: none; }
   }
   body.scene-open {
     overflow: hidden;
@@ -436,15 +553,6 @@ img {
     min-height: 0;
     overflow: hidden;
     background: radial-gradient(ellipse at 50% 52%, #202346 0%, #0b0d1b 73%);
-  }
-  #portfolio.live #profile {
-    position: absolute;
-    inset: 0;
-    z-index: 1;
-    pointer-events: none;
-  }
-  #portfolio.live #identity {
-    opacity: 0;
   }
   #viewport,
   #viewport canvas {
@@ -600,8 +708,8 @@ img {
     }
   }
   @media (max-height: 480px) and (orientation: landscape) {
-    #portfolio #profile {
-      padding: 18px 0;
+    #identity {
+      padding: 12px 0 calc(68px + env(safe-area-inset-bottom));
     }
     #portfolio .avatar img {
       width: 80px;
@@ -612,16 +720,15 @@ img {
     #portfolio .about ul {
       margin: 12px 0;
     }
-    #launch #experiences button {
-      height: 54px;
-    }
-    #launch {
-      min-height: 54px;
-    }
   }
 }
 
 @media (prefers-reduced-motion: no-preference) {
+  #explore svg, #up svg { transition: transform .3s; }
+  #launch #experiences img { transition: opacity .3s; }
+  #explore:is(:hover, :focus-visible) svg { transform: translateY(4px); }
+  #up:is(:hover, :focus-visible) svg { transform: translateY(-4px); }
+  #launch #experiences:has(button:is(:hover, :focus-visible)) button:not(:hover, :focus-visible) img { opacity: .72; }
   #portfolio.live #viewport {
     animation: scene-reveal 340ms ease-out;
   }
@@ -635,6 +742,8 @@ img {
   #profile[hidden] {
     display: block !important;
   }
+  #launch,
+  #explore,
   #viewport,
   #experiences,
   #scene-controls,

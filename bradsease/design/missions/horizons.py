@@ -60,7 +60,8 @@ def main():
         output.append(f'export const {name} = [')
         output.extend(f'  {dumps(p)},' for p in points)
         output.append('];')
-    Path(__file__).with_name('forecast.js').write_text('\n'.join(output) + '\n')
+    output_path = Path(__file__).resolve().parents[2] / 'index/public/js/scenes/missions/forecast.js'
+    output_path.write_text('\n'.join(output) + '\n')
 
 
 if __name__ == '__main__':
