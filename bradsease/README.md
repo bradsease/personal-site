@@ -163,6 +163,12 @@ python3 -m http.server 8080 --directory bradsease/index/public
 
 Open `http://localhost:8080/` and use this browser regression sequence:
 
+Check the gallery with both the arrow and manual scrolling. With motion enabled,
+increase the viewport height during the arrow animation (for example, from
+670 to 780 px on a phone or 800 to 900 px on desktop). After scrolling stops,
+the Experience header should be flush with the top and the entire Missions row
+visible. Also check 667 × 310 in landscape and the return from a scene with Escape.
+
 1. In a fresh session with Network recording, open home, then telescope. Neither
    may request `shared/three.js` or `vendor/three/three.module.js`. Repeat with
    WebGL 2 disabled: home, contacts and telescope still work; either 3D entry

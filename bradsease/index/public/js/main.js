@@ -78,9 +78,28 @@ function animateNavigation(before) {
     ], { duration: 340, easing: 'cubic-bezier(.22,.72,.24,1)' }));
   }
 }
+// A smooth scroll can finish at the old offset when the browser toolbar
+// collapses mid-scroll. Correct only a completed trip to that exact target.
+let galleryTarget = null;
+function settleProfile() {
+  if (galleryTarget !== null && Math.abs(profile.scrollTop - galleryTarget) < 1) {
+    profile.scrollTop = launch.offsetTop;
+  }
+  galleryTarget = null;
+}
+if ('onscrollend' in profile) {
+  profile.addEventListener('scrollend', settleProfile);
+} else {
+  let timer;
+  profile.addEventListener('scroll', () => {
+    clearTimeout(timer);
+    if (galleryTarget !== null) timer = setTimeout(settleProfile, 120);
+  });
+}
 function scrollProfile(gallery) {
+  galleryTarget = gallery ? launch.offsetTop : null;
   profile.scrollTo({
-    top: gallery ? launch.offsetTop : 0,
+    top: galleryTarget ?? 0,
     behavior: reduced.matches ? 'instant' : 'smooth',
   });
   (gallery ? up : explore).focus({ preventScroll: true });
