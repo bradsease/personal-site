@@ -3,14 +3,14 @@
   font-family: Lato;
   font-style: normal;
   font-weight: 700;
-  src: url("/fonts/lato-bold.woff2") format("woff2");
+  src: url('/fonts/lato-bold.woff2') format('woff2');
 }
 
 @font-face {
   font-family: Merriweather;
   font-style: normal;
   font-weight: 300;
-  src: url("/fonts/merriweather-light.woff2") format("woff2");
+  src: url('/fonts/merriweather-light.woff2') format('woff2');
 }
 
 /* Keep the original print defaults. */

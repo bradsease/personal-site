@@ -1,89 +1,130 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, viewport-fit=cover"
+    />
 
-<head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <meta name="author" content="Brad Sease, PhD" />
+    <meta name="description" content="Brad Sease&#39;s personal website" />
+    <meta name="keywords" content="space,engineer,resume,personal" />
 
-  <meta name="author" content="Brad Sease, PhD">
-  <meta name="description" content="Brad Sease&#39;s personal website">
-  <meta name="keywords" content="space,engineer,resume,personal">
+    <meta name="twitter:card" content="summary" />
+    <meta name="twitter:title" content="" />
+    <meta
+      name="twitter:description"
+      content="Brad Sease&#39;s personal website"
+    />
 
-  <meta name="twitter:card" content="summary" />
-  <meta name="twitter:title" content="" />
-  <meta name="twitter:description" content="Brad Sease&#39;s personal website" />
+    <title>Brad Sease, PhD · Aerospace Engineer</title>
+    <link rel="canonical" href="https://www.bradsease.com/" />
+    <link rel="stylesheet" href="/css/site.css" />
+    <link rel="stylesheet" href="/js/scenes/missions/missions.css" />
+    <link
+      rel="icon"
+      type="image/png"
+      href="/images/favicon-32x32.png"
+      sizes="32x32"
+    />
+    <link
+      rel="icon"
+      type="image/png"
+      href="/images/favicon-16x16.png"
+      sizes="16x16"
+    />
+  </head>
 
+  <body>
+    <main id="portfolio">
+      <div id="profile">
+        <section id="identity" class="horizon">
+          <div class="about">
+            <div class="avatar">
+              <img src="/images/profile_pic.png" alt="Brad Sease" />
+            </div>
 
-  <title>Brad Sease, PhD · Aerospace Engineer</title>
-  <link rel="canonical" href="https://www.bradsease.com/">
-  <link rel="stylesheet" href="/css/site.css">
-  <link rel="stylesheet" href="/js/scenes/missions/missions.css">
-  <link rel="icon" type="image/png" href="/images/favicon-32x32.png" sizes="32x32">
-  <link rel="icon" type="image/png" href="/images/favicon-16x16.png" sizes="16x16">
+            <h1>Brad Sease, PhD</h1>
+            <h2>Aerospace Engineer</h2>
 
-</head>
+            <ul>
+              <li>
+                <a href="mailto:contact@bradsease.com" aria-label="Email">
+                  <i class="icon icon-envelope" aria-hidden="true"></i>
+                </a>
+              </li>
 
-<body>
-  <main id="portfolio">
-    <div id="profile">
-      <section id="identity" class="horizon">
-        <div class="about">
-          <div class="avatar"><img src="/images/profile_pic.png" alt="Brad Sease"></div>
+              <li>
+                <a
+                  href="https://researchgate.net/profile/Brad_Sease"
+                  aria-label="Research Gate"
+                >
+                  <i class="icon icon-graduation-cap" aria-hidden="true"></i>
+                </a>
+              </li>
 
-          <h1>Brad Sease, PhD</h1>
-          <h2>Aerospace Engineer</h2>
+              <li>
+                <a href="https://github.com/bradsease" aria-label="Github">
+                  <i class="icon brand icon-github" aria-hidden="true"></i>
+                </a>
+              </li>
 
-          <ul>
-            <li>
-              <a href="mailto:contact@bradsease.com" aria-label="Email">
-                <i class="icon icon-envelope" aria-hidden="true"></i>
-              </a>
-            </li>
+              <li>
+                <a
+                  href="https://linkedin.com/in/bradsease/"
+                  aria-label="LinkedIn"
+                >
+                  <i class="icon brand icon-linkedin" aria-hidden="true"></i>
+                </a>
+              </li>
 
-            <li>
-              <a href="https://researchgate.net/profile/Brad_Sease" aria-label="Research Gate">
-                <i class="icon icon-graduation-cap" aria-hidden="true"></i>
-              </a>
-            </li>
-
-            <li>
-              <a href="https://github.com/bradsease" aria-label="Github">
-                <i class="icon brand icon-github" aria-hidden="true"></i>
-              </a>
-            </li>
-
-            <li>
-              <a href="https://linkedin.com/in/bradsease/" aria-label="LinkedIn">
-                <i class="icon brand icon-linkedin" aria-hidden="true"></i>
-              </a>
-            </li>
-
-            <li>
-              <a href="https://keybase.io/bradsease" aria-label="Keybase">
-                <i class="icon icon-key" aria-hidden="true"></i>
-              </a>
-            </li>
-          </ul>
-        </div>
-        <button id="explore" aria-label="Explore experiences" aria-controls="launch" hidden>
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2v20m-8-8 8 8 8-8"/></svg>
-        </button>
-      </section>
-      <section id="launch" aria-labelledby="gallery-title" hidden>
-        <header>
-          <h2 id="gallery-title">Experience</h2>
-          <button id="up" aria-label="Back to profile">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22V2m-8 8 8-8 8 8"/></svg>
+              <li>
+                <a href="https://keybase.io/bradsease" aria-label="Keybase">
+                  <i class="icon icon-key" aria-hidden="true"></i>
+                </a>
+              </li>
+            </ul>
+          </div>
+          <button
+            id="explore"
+            aria-label="Explore experiences"
+            aria-controls="launch"
+            hidden
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+              <path d="M12 2v20m-8-8 8 8 8-8" />
+            </svg>
           </button>
-        </header>
-      </section>
-    </div>
-    <div id="viewport" hidden></div>
-    <nav id="experiences" aria-label="Interactive experiences" hidden></nav>
-    <div id="transport" hidden></div>
-    <div id="scene-controls" role="group" aria-label="Scene controls" hidden></div>
-    <p id="scene-status" class="sr-only" role="status" aria-live="polite" aria-atomic="true"></p>
-  </main>
-  <script type="module" src="/js/main.js"></script>
-</body>
+        </section>
+        <section id="launch" aria-labelledby="gallery-title" hidden>
+          <header>
+            <h2 id="gallery-title">Experience</h2>
+            <button id="up" aria-label="Back to profile">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 22V2m-8 8 8-8 8 8" />
+              </svg>
+            </button>
+          </header>
+        </section>
+      </div>
+      <div id="viewport" hidden></div>
+      <nav id="experiences" aria-label="Interactive experiences" hidden></nav>
+      <div id="transport" hidden></div>
+      <div
+        id="scene-controls"
+        role="group"
+        aria-label="Scene controls"
+        hidden
+      ></div>
+      <p
+        id="scene-status"
+        class="sr-only"
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+      ></p>
+    </main>
+    <script type="module" src="/js/main.js"></script>
+  </body>
 </html>

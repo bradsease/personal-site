@@ -9,15 +9,15 @@ visitor-facing changes. See the [site guide](../README.md) for implementation an
 Use **Twilight** sitewide, regardless of device theme. Use fine lines and soft
 glows in artwork. Pair color with shape or contrast to signal state.
 
-| Role | Color | Use |
-| --- | --- | --- |
-| Background | `#13162a` | Violet navy page background |
-| Artwork | `#0b0d1b` | Deeper navy behind gallery previews and scenes |
-| Heading | `#f5f5ff` | Names and headings |
-| Text | `#d2d7fa` | Body text and contact icons |
-| Muted | `#b6bddd` | Secondary text |
-| Accent | `#a6afff` | Periwinkle focus rings and active controls |
-| Amber | `#ffcf8e` | Targets and selected orbits |
+| Role       | Color     | Use                                            |
+| ---------- | --------- | ---------------------------------------------- |
+| Background | `#13162a` | Violet navy page background                    |
+| Artwork    | `#0b0d1b` | Deeper navy behind gallery previews and scenes |
+| Heading    | `#f5f5ff` | Names and headings                             |
+| Text       | `#d2d7fa` | Body text and contact icons                    |
+| Muted      | `#b6bddd` | Secondary text                                 |
+| Accent     | `#a6afff` | Periwinkle focus rings and active controls     |
+| Amber      | `#ffcf8e` | Targets and selected orbits                    |
 
 Use Lato Bold for headings, system sans-serif for gallery descriptions and
 Merriweather Light for prose.

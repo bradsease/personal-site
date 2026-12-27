@@ -1,0 +1,3 @@
+node_modules/
+bradsease/index/public/js/vendor/
+*.lock

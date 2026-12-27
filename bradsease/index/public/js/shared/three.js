@@ -5,7 +5,12 @@ export { THREE };
 export function createRenderer(canvas) {
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
   if (!context) throw new Error('WebGL 2 is unavailable');
-  const renderer = new THREE.WebGLRenderer({ canvas, context, alpha: true, antialias: true });
+  const renderer = new THREE.WebGLRenderer({
+    canvas,
+    context,
+    alpha: true,
+    antialias: true,
+  });
   resetRenderer(renderer);
   return renderer;
 }
@@ -33,11 +38,12 @@ export function releaseRenderer(renderer) {
 // Optional helper for scene-owned resource trees. Shared shell resources are not included.
 export function disposeTree(root) {
   const resources = new Set();
-  root.traverse(object => {
+  root.traverse((object) => {
     if (object.geometry) resources.add(object.geometry);
     for (const material of [object.material].flat().filter(Boolean)) {
       resources.add(material);
-      for (const value of Object.values(material)) if (value?.isTexture) resources.add(value);
+      for (const value of Object.values(material))
+        if (value?.isTexture) resources.add(value);
     }
   });
   for (const resource of resources) resource.dispose();

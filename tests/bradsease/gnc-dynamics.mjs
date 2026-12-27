@@ -4,25 +4,46 @@ import { readFile } from 'node:fs/promises';
 
 // The deployed files are native browser ES modules; importing a data URL keeps
 // these tests independent of a repository-wide Node package configuration.
-const source = await readFile(new URL('../../bradsease/index/public/js/scenes/gnc/dynamics.js', import.meta.url), 'utf8');
-const D = await import(`data:text/javascript;base64,${Buffer.from(source).toString('base64')}`);
+const source = await readFile(
+  new URL(
+    '../../bradsease/index/public/js/scenes/gnc/dynamics.js',
+    import.meta.url,
+  ),
+  'utf8',
+);
+const D = await import(
+  `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
+);
 const identity = [0, 0, 0, 1];
-const near = (a, b, epsilon = 1e-9) => assert.ok(Math.abs(a - b) < epsilon, `${a} ≉ ${b}`);
-const make = (extra = {}) => D.createModel({ attitude: identity, omega: [0, 0, 0], ...extra });
+const near = (a, b, epsilon = 1e-9) =>
+  assert.ok(Math.abs(a - b) < epsilon, `${a} ≉ ${b}`);
+const make = (extra = {}) =>
+  D.createModel({ attitude: identity, omega: [0, 0, 0], ...extra });
 const run = (model, target, seconds) => {
-  for (let i = 0; i < Math.round(seconds / D.STEP); i++) D.integrate(model, target);
+  for (let i = 0; i < Math.round(seconds / D.STEP); i++)
+    D.integrate(model, target);
   return model;
 };
 
 test('pointing attitudes constrain boresight and roll with a unit quaternion', () => {
   for (const target of D.TARGETS) {
     near(D.length(target.attitude), 1);
-    D.rotate(target.attitude, [0, 0, 1]).forEach((value, i) => near(value, target.direction[i]));
+    D.rotate(target.attitude, [0, 0, 1]).forEach((value, i) =>
+      near(value, target.direction[i]),
+    );
     const y = D.rotate(target.attitude, [0, 1, 0]);
-    const projection = target.reference.map((value, i) => value - D.dot(target.reference, target.direction) * target.direction[i]);
+    const projection = target.reference.map(
+      (value, i) =>
+        value - D.dot(target.reference, target.direction) * target.direction[i],
+    );
     near(D.dot(y, D.normalize(projection)), 1);
   }
-  for (const direction of [[0, 0, 1], [0, 0, -1], [1, 0, 0], [0, -1, 0]]) {
+  for (const direction of [
+    [0, 0, 1],
+    [0, 0, -1],
+    [1, 0, 0],
+    [0, -1, 0],
+  ]) {
     const q = D.pointingAttitude(direction, [0, 1, 0]);
     near(D.length(q), 1);
     D.rotate(q, [0, 0, 1]).forEach((value, i) => near(value, direction[i]));
@@ -31,7 +52,11 @@ test('pointing attitudes constrain boresight and roll with a unit quaternion', (
 });
 
 test('all three axes capture, including a roll-only command with unchanged pointing', () => {
-  for (const axis of [[1, 0, 0], [0, 1, 0], [0, 0, 1]]) {
+  for (const axis of [
+    [1, 0, 0],
+    [0, 1, 0],
+    [0, 0, 1],
+  ]) {
     const target = D.axisAngle(axis, 1.1);
     const model = run(make(), target, 16);
     assert.ok(D.length(D.rotationError(model.attitude, target)) < 0.001);
@@ -47,10 +72,13 @@ test('all three axes capture, including a roll-only command with unchanged point
 });
 
 test('error uses shortest quaternion rotation and ignores quaternion sign', () => {
-  const q = D.axisAngle([0, 0, 1], 350 * Math.PI / 180);
-  near(D.rotationError(identity, q)[2], -10 * Math.PI / 180);
+  const q = D.axisAngle([0, 0, 1], (350 * Math.PI) / 180);
+  near(D.rotationError(identity, q)[2], (-10 * Math.PI) / 180);
   const a = D.rotationError(identity, q);
-  const b = D.rotationError(identity, q.map(value => -value));
+  const b = D.rotationError(
+    identity,
+    q.map((value) => -value),
+  );
   a.forEach((value, i) => near(value, b[i]));
   const model = make();
   D.integrate(model, q);
@@ -68,7 +96,8 @@ test('high gain low damping overshoots; damping produces a clean capture', () =>
     }
     return { minimum, model };
   }
-  const low = trial(0), high = trial(75);
+  const low = trial(0),
+    high = trial(75);
   assert.ok(low.minimum < -0.3, 'visible overshoot at low damping');
   assert.ok(high.minimum > -0.005, 'high damping avoids overshoot');
   assert.ok(D.length(D.rotationError(high.model.attitude, target)) < 0.001);
@@ -107,27 +136,32 @@ test('relative angular rate is compared in the body frame', () => {
   const bodyRate = D.rotate(D.conjugate(target), worldRate);
   const model = make({ attitude: target, omega: bodyRate });
   const result = D.integrate(model, target, worldRate);
-  assert.ok(D.length(result.torque) < 1e-9, 'matched relative rate creates no damping torque');
+  assert.ok(
+    D.length(result.torque) < 1e-9,
+    'matched relative rate creates no damping torque',
+  );
   const mismatched = make({ attitude: target, omega: worldRate });
   assert.ok(D.length(D.integrate(mismatched, target, worldRate).torque) > 0.1);
 });
 
 test('quaternions, rates and torques remain bounded at all slider extremes', () => {
-  for (const gain of [0, 100]) for (const damping of [0, 100]) {
-    const model = make({ gain, damping });
-    for (let i = 0; i < 18000; i++) {
-      const target = D.TARGETS[Math.floor(i / 720) % 3].attitude;
-      const result = D.integrate(model, target);
-      near(D.length(model.attitude), 1, 1e-12);
-      assert.ok(D.length(model.omega) <= D.LIMITS.rate + 1e-12);
-      assert.ok(D.length(result.torque) <= D.LIMITS.torque + 1e-12);
-      assert.ok(model.attitude.every(Number.isFinite));
+  for (const gain of [0, 100])
+    for (const damping of [0, 100]) {
+      const model = make({ gain, damping });
+      for (let i = 0; i < 18000; i++) {
+        const target = D.TARGETS[Math.floor(i / 720) % 3].attitude;
+        const result = D.integrate(model, target);
+        near(D.length(model.attitude), 1, 1e-12);
+        assert.ok(D.length(model.omega) <= D.LIMITS.rate + 1e-12);
+        assert.ok(D.length(result.torque) <= D.LIMITS.torque + 1e-12);
+        assert.ok(model.attitude.every(Number.isFinite));
+      }
     }
-  }
 });
 
 test('fixed-step advancement is deterministic across display cadences', () => {
-  const a = make(), b = make();
+  const a = make(),
+    b = make();
   for (let i = 0; i < 600; i++) D.advance(a, 1 / 60);
   for (let i = 0; i < 300; i++) D.advance(b, 1 / 30);
   a.attitude.forEach((value, i) => near(value, b.attitude[i], 1e-12));
@@ -145,7 +179,8 @@ test('target buttons restart six-second dwell and automatic sequence', () => {
   assert.equal(model.dwell, 0);
   assert.equal(model.locked, false);
   const transitions = [];
-  for (let i = 0; i < 360; i++) D.advance(model, 1 / 60, index => transitions.push(index));
+  for (let i = 0; i < 360; i++)
+    D.advance(model, 1 / 60, (index) => transitions.push(index));
   assert.deepEqual(transitions, [0]);
   D.selectTarget(model, 0);
   near(model.targetElapsed, 0);
@@ -167,13 +202,20 @@ test('snapshot contains plain detached values and restores an ongoing maneuver',
 });
 
 test('invalid stored values and invalid elapsed time cannot poison the model', () => {
-  const model = D.createModel({ attitude: [0, 0, 0, 0], omega: [Infinity, 0, 0], target: 9, gain: -9, damping: 400 });
+  const model = D.createModel({
+    attitude: [0, 0, 0, 0],
+    omega: [Infinity, 0, 0],
+    target: 9,
+    gain: -9,
+    damping: 400,
+  });
   assert.equal(model.target, 0);
   assert.equal(model.gain, 0);
   assert.equal(model.damping, 100);
   near(D.length(model.attitude), 1);
   const before = D.snapshot(model);
-  for (const elapsed of [0, -1, NaN, Infinity]) assert.equal(D.advance(model, elapsed), false);
+  for (const elapsed of [0, -1, NaN, Infinity])
+    assert.equal(D.advance(model, elapsed), false);
   assert.deepEqual(D.snapshot(model), before);
 });
 
@@ -195,31 +237,72 @@ test('an acquired lock survives a plain snapshot while inconsistent lock dwell i
 function nominalStep(model, target, desiredWorldRate = [0, 0, 0]) {
   const cap = (v, maximum) => {
     const magnitude = D.length(v);
-    return magnitude > maximum ? v.map(value => value * maximum / magnitude) : v;
+    return magnitude > maximum
+      ? v.map((value) => (value * maximum) / magnitude)
+      : v;
   };
   const error = D.rotationError(model.attitude, target);
-  const desiredBodyRate = D.rotate(D.conjugate(model.attitude), desiredWorldRate);
-  const relativeRate = model.omega.map((value, i) => value - desiredBodyRate[i]);
-  const kp = 0.6 + model.gain * 0.074, kd = 0.12 + model.damping * 0.078;
-  const torque = cap(error.map((value, i) => kp * value - kd * relativeRate[i]), D.LIMITS.torque);
-  model.omega = cap(model.omega.map((value, i) => value + torque[i] * D.STEP), D.LIMITS.rate);
+  const desiredBodyRate = D.rotate(
+    D.conjugate(model.attitude),
+    desiredWorldRate,
+  );
+  const relativeRate = model.omega.map(
+    (value, i) => value - desiredBodyRate[i],
+  );
+  const kp = 0.6 + model.gain * 0.074,
+    kd = 0.12 + model.damping * 0.078;
+  const torque = cap(
+    error.map((value, i) => kp * value - kd * relativeRate[i]),
+    D.LIMITS.torque,
+  );
+  model.omega = cap(
+    model.omega.map((value, i) => value + torque[i] * D.STEP),
+    D.LIMITS.rate,
+  );
   const speed = D.length(model.omega);
-  if (speed > 1e-12) model.attitude = D.normalize(D.multiply(model.attitude, D.axisAngle(model.omega, speed * D.STEP)));
+  if (speed > 1e-12)
+    model.attitude = D.normalize(
+      D.multiply(model.attitude, D.axisAngle(model.omega, speed * D.STEP)),
+    );
   const nextError = D.length(D.rotationError(model.attitude, target));
-  const nextRelativeRate = D.length(model.omega.map((value, i) => value - D.rotate(D.conjugate(model.attitude), desiredWorldRate)[i]));
-  model.dwell = nextError < D.LIMITS.error && nextRelativeRate < D.LIMITS.relativeRate ? Math.min(D.LIMITS.dwell, model.dwell + D.STEP) : 0;
+  const nextRelativeRate = D.length(
+    model.omega.map(
+      (value, i) =>
+        value - D.rotate(D.conjugate(model.attitude), desiredWorldRate)[i],
+    ),
+  );
+  model.dwell =
+    nextError < D.LIMITS.error && nextRelativeRate < D.LIMITS.relativeRate
+      ? Math.min(D.LIMITS.dwell, model.dwell + D.STEP)
+      : 0;
   model.locked = model.dwell + 1e-12 >= D.LIMITS.dwell;
-  return { error: nextError, relativeRate: nextRelativeRate, torque: [...torque] };
+  return {
+    error: nextError,
+    relativeRate: nextRelativeRate,
+    torque: [...torque],
+  };
 }
 
 test('100% Y actuator authority is bit-for-bit identical to the original nominal controller', () => {
-  for (const [gain, damping] of [[0, 0], [45, 55], [100, 100]]) {
-    const model = make({ gain, damping, yEffectiveness: 100, omega: [0.2, -0.15, 0.1] });
+  for (const [gain, damping] of [
+    [0, 0],
+    [45, 55],
+    [100, 100],
+  ]) {
+    const model = make({
+      gain,
+      damping,
+      yEffectiveness: 100,
+      omega: [0.2, -0.15, 0.1],
+    });
     const nominal = D.createModel(D.snapshot(model));
     for (let i = 0; i < 2400; i++) {
       const target = D.TARGETS[Math.floor(i / 400) % 3].attitude;
       const rate = i < 1200 ? [0, 0, 0] : [0.015, -0.02, 0.01];
-      assert.deepEqual(D.integrate(model, target, rate), nominalStep(nominal, target, rate));
+      assert.deepEqual(
+        D.integrate(model, target, rate),
+        nominalStep(nominal, target, rate),
+      );
       assert.deepEqual(model, nominal);
     }
   }
@@ -245,24 +328,44 @@ test('actuator defaults, clamping and legacy snapshots use 100% rather than a fa
 
 test('partial and total loss scale only delivered Y torque after PD saturation, including damping', () => {
   for (const scenario of [
-    { target: D.axisAngle([1, 1, 1], 1.5), omega: [0.1, -0.08, 0.2], gain: 100, damping: 100, saturated: true },
-    { target: identity, omega: [0.03, 0.12, -0.06], gain: 45, damping: 60, saturated: false },
-    { target: D.axisAngle([1, 1, 1], 0.2), omega: [0, 0, 0], gain: 25, damping: 0, saturated: false },
-  ]) for (const percent of [0, 25, 63, 100]) {
-    const nominal = make(scenario), fault = make({ ...scenario, yEffectiveness: percent });
-    const originalRate = [...fault.omega];
-    const normal = D.integrate(nominal, scenario.target);
-    const delivered = D.integrate(fault, scenario.target);
-    if (scenario.saturated) near(D.length(normal.torque), D.LIMITS.torque);
-    else assert.ok(D.length(normal.torque) < D.LIMITS.torque);
-    assert.equal(delivered.torque[0], normal.torque[0]);
-    assert.equal(delivered.torque[2], normal.torque[2]);
-    assert.equal(delivered.torque[1], normal.torque[1] * (percent / 100));
-    assert.equal(fault.omega[0], nominal.omega[0]);
-    assert.equal(fault.omega[2], nominal.omega[2]);
-    near(fault.omega[1], originalRate[1] + delivered.torque[1] * D.STEP);
-    assert.ok(D.length(delivered.torque) <= D.LIMITS.torque + 1e-12);
-  }
+    {
+      target: D.axisAngle([1, 1, 1], 1.5),
+      omega: [0.1, -0.08, 0.2],
+      gain: 100,
+      damping: 100,
+      saturated: true,
+    },
+    {
+      target: identity,
+      omega: [0.03, 0.12, -0.06],
+      gain: 45,
+      damping: 60,
+      saturated: false,
+    },
+    {
+      target: D.axisAngle([1, 1, 1], 0.2),
+      omega: [0, 0, 0],
+      gain: 25,
+      damping: 0,
+      saturated: false,
+    },
+  ])
+    for (const percent of [0, 25, 63, 100]) {
+      const nominal = make(scenario),
+        fault = make({ ...scenario, yEffectiveness: percent });
+      const originalRate = [...fault.omega];
+      const normal = D.integrate(nominal, scenario.target);
+      const delivered = D.integrate(fault, scenario.target);
+      if (scenario.saturated) near(D.length(normal.torque), D.LIMITS.torque);
+      else assert.ok(D.length(normal.torque) < D.LIMITS.torque);
+      assert.equal(delivered.torque[0], normal.torque[0]);
+      assert.equal(delivered.torque[2], normal.torque[2]);
+      assert.equal(delivered.torque[1], normal.torque[1] * (percent / 100));
+      assert.equal(fault.omega[0], nominal.omega[0]);
+      assert.equal(fault.omega[2], nominal.omega[2]);
+      near(fault.omega[1], originalRate[1] + delivered.torque[1] * D.STEP);
+      assert.ok(D.length(delivered.torque) <= D.LIMITS.torque + 1e-12);
+    }
 });
 
 test('total Y loss preserves existing angular rate and cannot fake a low-rate lock', () => {
@@ -276,7 +379,11 @@ test('total Y loss preserves existing angular rate and cannot fake a low-rate lo
     assert.equal(model.locked, false);
     assert.equal(model.dwell, 0);
   }
-  assert.notDeepEqual(model.attitude, before, 'loss of torque is not loss of existing momentum');
+  assert.notDeepEqual(
+    model.attitude,
+    before,
+    'loss of torque is not loss of existing momentum',
+  );
   model.yEffectiveness = 100;
   run(model, target, 20);
   assert.equal(model.locked, true);
@@ -319,7 +426,10 @@ test('faulted fixed-step evolution stays deterministic and bounded through extre
     D.advance(restored, 1 / 60);
     assert.deepEqual(D.snapshot(a), D.snapshot(restored));
     for (let i = 0; i < 3000; i++) {
-      const result = D.integrate(a, D.TARGETS[Math.floor(i / 360) % 3].attitude);
+      const result = D.integrate(
+        a,
+        D.TARGETS[Math.floor(i / 360) % 3].attitude,
+      );
       near(D.length(a.attitude), 1, 1e-12);
       assert.ok(D.length(a.omega) <= D.LIMITS.rate + 1e-12);
       assert.ok(D.length(result.torque) <= D.LIMITS.torque + 1e-12);

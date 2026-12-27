@@ -18,16 +18,16 @@ They omit precession, altitude decay, eccentricity and station keeping. Initial
 angles and lighting are illustrative. The years in the captions are launch
 dates.
 
-| Mission | Altitude | Inclination | Reference |
-| --- | ---: | ---: | --- |
-| Aqua | 705 km | 98.2° | [NASA spacecraft specifications](https://science.nasa.gov/mission/aqua/about-aqua-spacecraft-and-instruments/) |
-| Aura | 705 km | 98.2° | [NASA Aura](https://science.nasa.gov/mission/aura/about-aura/) |
-| Terra | 705 km | 98.2° | [NASA Terra](https://terra.nasa.gov/about), [orbital drift history](https://ntrs.nasa.gov/citations/20250000522) |
-| JPSS-1 | 824 km | 98.7° | [NASA CLIMCAPS user guide](https://docserver.gesdisc.eosdis.nasa.gov/public/project/Sounder/CLIMCAPS_V2_L2_README.pdf#page=8) |
-| ICESat-2 | 496 km | 92° | [NASA ICESat-2 technical description](https://icesat-2.gsfc.nasa.gov/sites/default/files/page_files/ICESat2_ATL22_ATBD_r002.pdf#page=17) |
-| GOES-16 and GOES-17 | 35,786 km | 0° | [NOAA operational longitudes](https://www.nesdis.noaa.gov/news/geostationary-operational-environmental-satellite-goes-east-and-west-visualization) |
-| TDRS-13 | 35,786 km mean | 3.53° | [CelesTrak GP elements](https://celestrak.org/NORAD/elements/gp.php?CATNR=42915&FORMAT=CSV) |
-| LRO | 50 km | 90° | [NASA original mapping orbit](https://science.nasa.gov/svs/lro-ground-track/) |
+| Mission             |       Altitude | Inclination | Reference                                                                                                                                          |
+| ------------------- | -------------: | ----------: | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Aqua                |         705 km |       98.2° | [NASA spacecraft specifications](https://science.nasa.gov/mission/aqua/about-aqua-spacecraft-and-instruments/)                                     |
+| Aura                |         705 km |       98.2° | [NASA Aura](https://science.nasa.gov/mission/aura/about-aura/)                                                                                     |
+| Terra               |         705 km |       98.2° | [NASA Terra](https://terra.nasa.gov/about), [orbital drift history](https://ntrs.nasa.gov/citations/20250000522)                                   |
+| JPSS-1              |         824 km |       98.7° | [NASA CLIMCAPS user guide](https://docserver.gesdisc.eosdis.nasa.gov/public/project/Sounder/CLIMCAPS_V2_L2_README.pdf#page=8)                      |
+| ICESat-2            |         496 km |         92° | [NASA ICESat-2 technical description](https://icesat-2.gsfc.nasa.gov/sites/default/files/page_files/ICESat2_ATL22_ATBD_r002.pdf#page=17)           |
+| GOES-16 and GOES-17 |      35,786 km |          0° | [NOAA operational longitudes](https://www.nesdis.noaa.gov/news/geostationary-operational-environmental-satellite-goes-east-and-west-visualization) |
+| TDRS-13             | 35,786 km mean |       3.53° | [CelesTrak GP elements](https://celestrak.org/NORAD/elements/gp.php?CATNR=42915&FORMAT=CSV)                                                        |
+| LRO                 |          50 km |         90° | [NASA original mapping orbit](https://science.nasa.gov/svs/lro-ground-track/)                                                                      |
 
 The original [A-Train design](https://assets.science.nasa.gov/content/dam/science/missions/a-train/publications/A-TrainFactSheet.pdf#page=3)
 places Aura about 15 minutes behind Aqua with eight minutes of local time
