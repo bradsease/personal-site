@@ -3,28 +3,28 @@
   font-family: Lato;
   font-style: normal;
   font-weight: 700;
-  src: url("/fonts/lato-bold.woff2") format("woff2");
+  src: url('/fonts/lato-bold.woff2') format('woff2');
 }
 
 @font-face {
   font-family: Merriweather;
   font-style: normal;
   font-weight: 300;
-  src: url("/fonts/merriweather-light.woff2") format("woff2");
+  src: url('/fonts/merriweather-light.woff2') format('woff2');
 }
 
 @font-face {
-  font-family: "Site Icons Solid";
+  font-family: 'Site Icons Solid';
   font-style: normal;
   font-weight: 900;
-  src: url("/fonts/icons-solid.woff2") format("woff2");
+  src: url('/fonts/icons-solid.woff2') format('woff2');
 }
 
 @font-face {
-  font-family: "Site Icons Brands";
+  font-family: 'Site Icons Brands';
   font-style: normal;
   font-weight: 400;
-  src: url("/fonts/icons-brands.woff2") format("woff2");
+  src: url('/fonts/icons-brands.woff2') format('woff2');
 }
 
 /* Keep the original browser resets and icons in print as well as on screen. */
@@ -47,7 +47,7 @@ img {
 /* Original Font Awesome 5.7.2 glyphs; no icon library is needed. */
 .icon {
   display: inline-block;
-  font-family: "Site Icons Solid";
+  font-family: 'Site Icons Solid';
   font-style: normal;
   font-weight: 900;
   font-variant: normal;
@@ -58,7 +58,7 @@ img {
 }
 
 .icon.brand {
-  font-family: "Site Icons Brands";
+  font-family: 'Site Icons Brands';
   font-weight: 400;
 }
 
@@ -66,19 +66,19 @@ img {
   font-size: 2em;
 }
 .icon-envelope::before {
-  content: "\f0e0";
+  content: '\f0e0';
 }
 .icon-graduation-cap::before {
-  content: "\f19d";
+  content: '\f19d';
 }
 .icon-github::before {
-  content: "\f09b";
+  content: '\f09b';
 }
 .icon-linkedin::before {
-  content: "\f08c";
+  content: '\f08c';
 }
 .icon-key::before {
-  content: "\f084";
+  content: '\f084';
 }
 
 /* Twilight is shared by both pages. Leave print colors to the browser. */
@@ -293,8 +293,11 @@ img {
     scroll-snap-type: y mandatory;
     scrollbar-width: none;
   }
-  #profile::-webkit-scrollbar { display: none; }
-  #identity, #launch {
+  #profile::-webkit-scrollbar {
+    display: none;
+  }
+  #identity,
+  #launch {
     min-height: 100%;
     scroll-snap-align: start;
   }
@@ -305,10 +308,11 @@ img {
     position: relative;
     isolation: isolate;
     overflow: hidden;
-    padding: max(28px, env(safe-area-inset-top)) 12px calc(86px + env(safe-area-inset-bottom));
+    padding: max(28px, env(safe-area-inset-top)) 12px
+      calc(86px + env(safe-area-inset-bottom));
   }
   #identity::before {
-    content: "";
+    content: '';
     position: absolute;
     z-index: -1;
     inset: 0 auto auto 0;
@@ -318,7 +322,7 @@ img {
     box-shadow: var(--stars);
   }
   .horizon::after {
-    content: "";
+    content: '';
     position: absolute;
     z-index: -1;
     width: 150%;
@@ -327,11 +331,20 @@ img {
     border-radius: 50%;
     border-top: 1px solid #e0edff;
     background:
-      repeating-radial-gradient(ellipse at 50% 100%, transparent 0 11px, #9eaeff30 12px, transparent 13px 23px),
+      repeating-radial-gradient(
+        ellipse at 50% 100%,
+        transparent 0 11px,
+        #9eaeff30 12px,
+        transparent 13px 23px
+      ),
       linear-gradient(#4b639b, #192243 48px, var(--artwork) 80px);
-    box-shadow: 0 -1px 5px #91c2ff, 0 -5px 22px #5f8aff85, 0 -25px 65px #596aff36;
+    box-shadow:
+      0 -1px 5px #91c2ff,
+      0 -5px 22px #5f8aff85,
+      0 -25px 65px #596aff36;
   }
-  #portfolio #explore, #portfolio #up {
+  #portfolio #explore,
+  #portfolio #up {
     width: 48px;
     height: 48px;
     color: var(--heading);
@@ -364,13 +377,13 @@ img {
     color: var(--heading);
     background-color: #a6afff14;
   }
-  #portfolio button[aria-pressed="true"] {
+  #portfolio button[aria-pressed='true'] {
     color: #d9deff;
     border-color: #7279b0;
     background: #a6afff22;
     box-shadow: inset 0 0 16px #a6afff0d;
   }
-  #portfolio button[aria-pressed="true"] svg {
+  #portfolio button[aria-pressed='true'] svg {
     filter: drop-shadow(0 0 6px #a6afff70);
   }
   #portfolio button:focus-visible,
@@ -413,7 +426,10 @@ img {
     padding: env(safe-area-inset-top) var(--gutter) 0;
     min-height: calc(clamp(60px, 10dvh, 100px) + env(safe-area-inset-top));
   }
-  #gallery-title { margin: 0; font-size: clamp(18px, 2.5vw, 24px); }
+  #gallery-title {
+    margin: 0;
+    font-size: clamp(18px, 2.5vw, 24px);
+  }
   #launch #experiences {
     flex: 1;
     display: grid;
@@ -434,19 +450,26 @@ img {
     border-top: 1px solid #303655;
     border-radius: 0;
     color: var(--heading);
-    font: 700 clamp(21px, 3.5vw, 40px) Lato, sans-serif;
+    font:
+      700 clamp(21px, 3.5vw, 40px) Lato,
+      sans-serif;
   }
   #launch #experiences button::before {
-    content: "";
+    content: '';
     position: absolute;
     inset: 0;
     z-index: -1;
-    background: linear-gradient(90deg, #101326 10%, #101326e6 36%, transparent 68%);
+    background: linear-gradient(
+      90deg,
+      #101326 10%,
+      #101326e6 36%,
+      transparent 68%
+    );
   }
   #launch #experiences button::after {
-    content: "↗";
+    content: '↗';
     margin-left: auto;
-    font-size: .85em;
+    font-size: 0.85em;
   }
   #launch #experiences img {
     position: absolute;
@@ -459,14 +482,14 @@ img {
     object-fit: cover;
     mask-image: linear-gradient(90deg, transparent, #000 22% 78%, transparent);
   }
-  #launch #experiences [data-experience=missions] img {
+  #launch #experiences [data-experience='missions'] img {
     width: auto;
     height: auto;
     max-width: 76%;
     max-height: 100%;
     mask-image: radial-gradient(ellipse closest-side, #000 78%, transparent);
   }
-  #launch #experiences [data-experience=telescope] img {
+  #launch #experiences [data-experience='telescope'] img {
     filter: brightness(1.35);
   }
   #launch #experiences svg {
@@ -483,27 +506,51 @@ img {
     margin-top: clamp(4px, 1dvh, 10px);
     max-width: 46ch;
     color: #c3cae2;
-    font: 400 clamp(14px, 1.3vw, 18px)/1.4 system-ui, sans-serif;
+    font:
+      400 clamp(14px, 1.3vw, 18px)/1.4 system-ui,
+      sans-serif;
     text-wrap: balance;
   }
-  #launch #experiences button:is(:focus-visible, :hover) { color: var(--accent); }
-  #launch #experiences button:focus-visible { outline-offset: -4px; }
-  .live #experiences :is(img, span) { display: none; }
+  #launch #experiences button:is(:focus-visible, :hover) {
+    color: var(--accent);
+  }
+  #launch #experiences button:focus-visible {
+    outline-offset: -4px;
+  }
+  .live #experiences :is(img, span) {
+    display: none;
+  }
   @media (max-width: 768px) {
-    #launch #experiences span { max-width: 48vw; }
+    #launch #experiences span {
+      max-width: 48vw;
+    }
     #launch #experiences img {
       left: 76%;
       width: min(84%, 90dvh);
     }
-    #launch #experiences [data-experience=telescope] img { object-position: 32% center; }
-    #launch #experiences button::before {
-      background: linear-gradient(90deg, #101326 4%, #101326e6 54%, transparent 78%);
+    #launch #experiences [data-experience='telescope'] img {
+      object-position: 32% center;
     }
-    #launch #experiences button::after { display: none; }
+    #launch #experiences button::before {
+      background: linear-gradient(
+        90deg,
+        #101326 4%,
+        #101326e6 54%,
+        transparent 78%
+      );
+    }
+    #launch #experiences button::after {
+      display: none;
+    }
   }
   @media (max-height: 360px) and (orientation: landscape) {
-    #launch #experiences span { max-width: 53vw; }
-    #launch #experiences small { font-size: 13px; line-height: 1.25; }
+    #launch #experiences span {
+      max-width: 53vw;
+    }
+    #launch #experiences small {
+      font-size: 13px;
+      line-height: 1.25;
+    }
   }
   body.scene-open {
     overflow: hidden;
@@ -513,7 +560,11 @@ img {
     height: 100dvh;
     min-height: 0;
     overflow: hidden;
-    background: radial-gradient(ellipse at 50% 52%, #202346 0%, var(--artwork) 73%);
+    background: radial-gradient(
+      ellipse at 50% 52%,
+      #202346 0%,
+      var(--artwork) 73%
+    );
   }
   #viewport,
   #viewport canvas {
@@ -563,7 +614,9 @@ img {
     transform: translateX(-50%);
     flex-wrap: wrap;
     width: max-content;
-    max-width: calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
+    max-width: calc(
+      100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right)
+    );
   }
   #scene-controls:empty {
     display: none;
@@ -584,7 +637,7 @@ img {
     margin: 0 10px;
     color: #d9deff;
   }
-  #scene-controls input[type="range"] {
+  #scene-controls input[type='range'] {
     appearance: none;
     -webkit-appearance: none;
     width: 96px;
@@ -597,12 +650,16 @@ img {
     accent-color: var(--accent);
     cursor: pointer;
   }
-  #scene-controls input[type="range"]::-webkit-slider-runnable-track {
+  #scene-controls input[type='range']::-webkit-slider-runnable-track {
     height: 3px;
     border-radius: 2px;
-    background: linear-gradient(to right, var(--accent) var(--v, 50%), #41496b var(--v, 50%));
+    background: linear-gradient(
+      to right,
+      var(--accent) var(--v, 50%),
+      #41496b var(--v, 50%)
+    );
   }
-  #scene-controls input[type="range"]::-webkit-slider-thumb {
+  #scene-controls input[type='range']::-webkit-slider-thumb {
     appearance: none;
     -webkit-appearance: none;
     width: 13px;
@@ -612,17 +669,17 @@ img {
     border-radius: 50%;
     background: #e5e8ff;
   }
-  #scene-controls input[type="range"]::-moz-range-track {
+  #scene-controls input[type='range']::-moz-range-track {
     height: 3px;
     border-radius: 2px;
     background: #41496b;
   }
-  #scene-controls input[type="range"]::-moz-range-progress {
+  #scene-controls input[type='range']::-moz-range-progress {
     height: 3px;
     border-radius: 2px;
     background: var(--accent);
   }
-  #scene-controls input[type="range"]::-moz-range-thumb {
+  #scene-controls input[type='range']::-moz-range-thumb {
     width: 13px;
     height: 13px;
     border: 0;
@@ -650,7 +707,7 @@ img {
       margin: 0 6px;
       gap: 8px;
     }
-    #scene-controls input[type="range"] {
+    #scene-controls input[type='range'] {
       width: min(85px, calc(50vw - 89px));
     }
   }
@@ -671,17 +728,35 @@ img {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  #explore svg, #up svg { transition: transform .3s; }
-  #launch #experiences img { transition: opacity .3s; }
-  #explore:is(:hover, :focus-visible) svg { transform: translateY(4px); }
-  #up:is(:hover, :focus-visible) svg { transform: translateY(-4px); }
-  #launch #experiences:has(button:is(:hover, :focus-visible)) button:not(:hover, :focus-visible) img { opacity: .72; }
+  #explore svg,
+  #up svg {
+    transition: transform 0.3s;
+  }
+  #launch #experiences img {
+    transition: opacity 0.3s;
+  }
+  #explore:is(:hover, :focus-visible) svg {
+    transform: translateY(4px);
+  }
+  #up:is(:hover, :focus-visible) svg {
+    transform: translateY(-4px);
+  }
+  #launch
+    #experiences:has(button:is(:hover, :focus-visible))
+    button:not(:hover, :focus-visible)
+    img {
+    opacity: 0.72;
+  }
   #portfolio.live #viewport {
     animation: scene-reveal 340ms ease-out;
   }
   @keyframes scene-reveal {
-    from { opacity: 0; }
-    to { opacity: 1; }
+    from {
+      opacity: 0;
+    }
+    to {
+      opacity: 1;
+    }
   }
 }
 

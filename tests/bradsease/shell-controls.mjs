@@ -2,7 +2,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 
-const source = await readFile(new URL('../../bradsease/index/public/js/shared/controls.js', import.meta.url), 'utf8');
+const source = await readFile(
+  new URL(
+    '../../bradsease/index/public/js/shared/controls.js',
+    import.meta.url,
+  ),
+  'utf8',
+);
 const { icon, updateRangeFill, observeRanges } = await import(
   `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
 );
@@ -10,9 +16,11 @@ const { icon, updateRangeFill, observeRanges } = await import(
 function range(min = '', max = '', value = '50') {
   const properties = new Map();
   return {
-    min, max, value,
+    min,
+    max,
+    value,
     style: { setProperty: (name, next) => properties.set(name, next) },
-    matches: selector => selector === 'input[type="range"]',
+    matches: (selector) => selector === 'input[type="range"]',
     fill: () => properties.get('--v'),
   };
 }
@@ -48,9 +56,17 @@ test('rebuilt toolbars, native input and programmatic changes receive current ra
   const previousObserver = globalThis.MutationObserver;
   let observer;
   globalThis.MutationObserver = class {
-    constructor(callback) { this.callback = callback; observer = this; }
-    observe(element, options) { this.element = element; this.options = options; }
-    disconnect() { this.disconnected = true; }
+    constructor(callback) {
+      this.callback = callback;
+      observer = this;
+    }
+    observe(element, options) {
+      this.element = element;
+      this.options = options;
+    }
+    disconnect() {
+      this.disconnected = true;
+    }
   };
   try {
     let inputs = [range('0', '100', '36')];
@@ -68,7 +84,10 @@ test('rebuilt toolbars, native input and programmatic changes receive current ra
     assert.deepEqual(observer.options.attributeFilter, ['min', 'max', 'value']);
     inputs = [range('0', '360', '90'), range('0', '180', '135')];
     observer.callback();
-    assert.deepEqual(inputs.map(input => input.fill()), ['25%', '75%']);
+    assert.deepEqual(
+      inputs.map((input) => input.fill()),
+      ['25%', '75%'],
+    );
     inputs[0].value = '180';
     listeners.get('input')({ target: inputs[0] });
     assert.equal(inputs[0].fill(), '50%');

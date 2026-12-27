@@ -15,10 +15,17 @@ function circle(body, altitude, inclination, node, phase) {
   return { body, radius, altitude, inclination, node, phase, period };
 }
 const aqua = circle(earth, 705, 98.2, -57, 76);
-const geoAltitude = Math.cbrt(earth.mu * (earth.rotation / tau) ** 2) - earth.radius;
+const geoAltitude =
+  Math.cbrt(earth.mu * (earth.rotation / tau) ** 2) - earth.radius;
 export const orbits = {
   aqua,
-  aura: circle(earth, 705, 98.2, aqua.node + 2, aqua.phase - 360 * 900 / aqua.period),
+  aura: circle(
+    earth,
+    705,
+    98.2,
+    aqua.node + 2,
+    aqua.phase - (360 * 900) / aqua.period,
+  ),
   jpss: circle(earth, 824, 98.7, aqua.node, -55),
   // 10:30 descending node vs Aqua's 13:30 ascending node.
   terra: circle(earth, 705, 98.2, aqua.node + 135, 215),
@@ -37,13 +44,16 @@ export function position(orbit, seconds) {
     return interpolate(orbit.samples, fraction * (orbit.samples.length - 1));
   }
   const { radius, node, inclination, phase, period } = orbit;
-  const u = phase * rad + seconds * tau / period;
+  const u = phase * rad + (seconds * tau) / period;
   const a = radius * Math.cos(u);
   const b = radius * Math.sin(u);
   const c = b * Math.cos(inclination * rad);
   const n = node * rad;
-  return [a * Math.cos(n) - c * Math.sin(n),
-          a * Math.sin(n) + c * Math.cos(n), b * Math.sin(inclination * rad)];
+  return [
+    a * Math.cos(n) - c * Math.sin(n),
+    a * Math.sin(n) + c * Math.cos(n),
+    b * Math.sin(inclination * rad),
+  ];
 }
 
 export const days = forecast.earth.length - 1;
@@ -54,12 +64,16 @@ export function atDay(id, day) {
 
 function interpolate(values, index) {
   const i = Math.min(Math.floor(index), values.length - 2);
-  return values[i].map((value, j) => value + (index - i) * (values[i + 1][j] - value));
+  return values[i].map(
+    (value, j) => value + (index - i) * (values[i + 1][j] - value),
+  );
 }
 
 export function trajectory(id) {
   const orbit = orbits[id];
   if (!orbit) return forecast[id];
   if (orbit.samples) return orbit.samples;
-  return Array.from({ length: 361 }, (_, i) => position(orbit, orbit.period * i / 360));
+  return Array.from({ length: 361 }, (_, i) =>
+    position(orbit, (orbit.period * i) / 360),
+  );
 }

@@ -1,11 +1,21 @@
 import {
-  ExposureModel, integrateFrame, detectorSamples, developFrame, detectorBackground, detectorDimensions, frameGain,
+  ExposureModel,
+  integrateFrame,
+  detectorSamples,
+  developFrame,
+  detectorBackground,
+  detectorDimensions,
+  frameGain,
 } from './model.js';
 
 const svg = (body, viewBox = '0 0 24 24') =>
   `<svg viewBox="${viewBox}" width="24" height="24" aria-hidden="true" focusable="false" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
-const aperture = svg('<circle cx="12" cy="12" r="8"/><path d="m8 5 4 7h8M5 12h7l4 7M8 19l4-7 4-7"/>');
-const dots = svg('<path d="M6 5h.01M14 4h.01M19 8h.01M10 10h.01M4 14h.01M17 15h.01M10 19h.01M21 21h.01" stroke-width="2.5"/>');
+const aperture = svg(
+  '<circle cx="12" cy="12" r="8"/><path d="m8 5 4 7h8M5 12h7l4 7M8 19l4-7 4-7"/>',
+);
+const dots = svg(
+  '<path d="M6 5h.01M14 4h.01M19 8h.01M10 10h.01M4 14h.01M17 15h.01M10 19h.01M21 21h.01" stroke-width="2.5"/>',
+);
 const css = `
 .telescope-tools{display:inline-flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:4px 8px;max-width:100%;color:#d9deff}
 .telescope-tools .control-group,#scene-controls .telescope-tools .control-group{display:inline-flex;align-items:center;flex-wrap:nowrap;gap:7px;min-height:44px;margin:0}
@@ -20,8 +30,14 @@ const css = `
 `;
 
 export function mount({
-  canvas, renderer, controls, signal, state = {}, invalidate = () => {},
-  announce = () => {}, paused = false,
+  canvas,
+  renderer,
+  controls,
+  signal,
+  state = {},
+  invalidate = () => {},
+  announce = () => {},
+  paused = false,
 }) {
   const model = new ExposureModel(state);
   const document = controls.ownerDocument;
@@ -29,17 +45,33 @@ export function mount({
   const context = renderer;
   const ownAbort = new AbortController();
   const listen = (target, name, handler, options = {}) => {
-    target?.addEventListener?.(name, handler, { ...options, signal: ownAbort.signal });
+    target?.addEventListener?.(name, handler, {
+      ...options,
+      signal: ownAbort.signal,
+    });
   };
-  let disposed = false, isPaused = Boolean(paused);
-  let width = 1, height = 1, ratio = 1, detectorWidth = 1, detectorHeight = 1;
-  let imageDirty = true, signalDirty = true, cachedSignal = null, samples = null;
+  let disposed = false,
+    isPaused = Boolean(paused);
+  let width = 1,
+    height = 1,
+    ratio = 1,
+    detectorWidth = 1,
+    detectorHeight = 1;
+  let imageDirty = true,
+    signalDirty = true,
+    cachedSignal = null,
+    samples = null;
   let samplesSerial = -1;
   let backgroundMap = detectorBackground(1, 1);
-  const workspace = {}, sampleStorage = {};
+  const workspace = {},
+    sampleStorage = {};
   let detectorImage = null;
-  let hidden = Boolean(document.hidden || document.visibilityState === 'hidden');
-  let lastWall = now(), lastStep = 1 / 60, lastSerial = -1;
+  let hidden = Boolean(
+    document.hidden || document.visibilityState === 'hidden',
+  );
+  let lastWall = now(),
+    lastStep = 1 / 60,
+    lastSerial = -1;
   let pointer = null;
   const manual = { ...model.camera };
   const previousTabindex = canvas.getAttribute('tabindex');
@@ -47,7 +79,10 @@ export function mount({
   const previousTouchAction = canvas.style.touchAction;
   canvas.tabIndex = 0;
   canvas.style.touchAction = 'none';
-  canvas.setAttribute('aria-label', 'Telescope star field. Drag or use arrow keys to pan.');
+  canvas.setAttribute(
+    'aria-label',
+    'Telescope star field. Drag or use arrow keys to pan.',
+  );
 
   const root = document.createElement('div');
   root.className = 'telescope-tools';
@@ -70,12 +105,17 @@ export function mount({
   const noiseInput = root.querySelector('[data-noise]');
   const progress = root.querySelector('[data-progress]');
   const ring = root.querySelector('.progress-value');
-  exposureInput.value = String(Math.round(100 * Math.log(model.exposure / 0.01) / Math.log(400)));
+  exposureInput.value = String(
+    Math.round((100 * Math.log(model.exposure / 0.01)) / Math.log(400)),
+  );
   noiseInput.value = String(Math.round(model.noise * 100));
   updateRangeFill(exposureInput);
   updateRangeFill(noiseInput);
   updateExposureName();
-  noiseInput.setAttribute('aria-valuetext', `${Math.round(model.noise * 100)} percent`);
+  noiseInput.setAttribute(
+    'aria-valuetext',
+    `${Math.round(model.noise * 100)} percent`,
+  );
 
   // Never append a second visible canvas or own an animation loop.
   const imageCanvas = document.createElement('canvas');
@@ -87,28 +127,37 @@ export function mount({
     updateExposureName();
     invalidate();
   });
-  listen(exposureInput, 'change', () => announce(`Exposure ${durationText(model.exposure)} at the next shutter opening.`));
+  listen(exposureInput, 'change', () =>
+    announce(
+      `Exposure ${durationText(model.exposure)} at the next shutter opening.`,
+    ),
+  );
   listen(noiseInput, 'input', () => {
     model.setNoise(Number(noiseInput.value) / 100);
     updateRangeFill(noiseInput);
-    noiseInput.setAttribute('aria-valuetext', `${Math.round(model.noise * 100)} percent`);
+    noiseInput.setAttribute(
+      'aria-valuetext',
+      `${Math.round(model.noise * 100)} percent`,
+    );
     imageDirty = true;
     invalidate();
   });
-  listen(noiseInput, 'change', () => announce(`Sensor noise ${Math.round(model.noise * 100)} percent.`));
+  listen(noiseInput, 'change', () =>
+    announce(`Sensor noise ${Math.round(model.noise * 100)} percent.`),
+  );
   listen(document, 'visibilitychange', () => {
     hidden = Boolean(document.hidden || document.visibilityState === 'hidden');
     lastWall = now();
     if (!hidden && !isPaused) recordInput(lastWall);
   });
-  listen(canvas, 'pointerdown', event => {
+  listen(canvas, 'pointerdown', (event) => {
     if (pointer || (event.button !== undefined && event.button !== 0)) return;
     pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
     canvas.setPointerCapture?.(event.pointerId);
     canvas.focus({ preventScroll: true });
     event.preventDefault();
   });
-  listen(canvas, 'pointermove', event => {
+  listen(canvas, 'pointermove', (event) => {
     if (!pointer || event.pointerId !== pointer.id) return;
     const events = event.getCoalescedEvents?.() || [event];
     for (const point of events.length ? events : [event]) {
@@ -121,16 +170,24 @@ export function mount({
     }
     event.preventDefault();
   });
-  const releasePointer = event => {
+  const releasePointer = (event) => {
     if (pointer?.id !== event.pointerId) return;
-    if (canvas.hasPointerCapture?.(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
+    if (canvas.hasPointerCapture?.(event.pointerId))
+      canvas.releasePointerCapture(event.pointerId);
     pointer = null;
   };
   listen(canvas, 'pointerup', releasePointer);
   listen(canvas, 'pointercancel', releasePointer);
-  listen(canvas, 'lostpointercapture', () => { pointer = null; });
-  listen(canvas, 'keydown', event => {
-    const moves = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] };
+  listen(canvas, 'lostpointercapture', () => {
+    pointer = null;
+  });
+  listen(canvas, 'keydown', (event) => {
+    const moves = {
+      ArrowLeft: [-1, 0],
+      ArrowRight: [1, 0],
+      ArrowUp: [0, -1],
+      ArrowDown: [0, 1],
+    };
     const move = moves[event.key];
     if (!move) return;
     event.preventDefault();
@@ -140,9 +197,13 @@ export function mount({
     recordInput();
   });
 
-  function now() { return view?.performance?.now?.() ?? 0; }
+  function now() {
+    return view?.performance?.now?.() ?? 0;
+  }
   function durationText(value) {
-    return value < 1 ? `${Math.round(value * 1000)} milliseconds` : `${Number(value.toFixed(2))} seconds`;
+    return value < 1
+      ? `${Math.round(value * 1000)} milliseconds`
+      : `${Number(value.toFixed(2))} seconds`;
   }
   function updateExposureName() {
     exposureInput.setAttribute('aria-valuetext', durationText(model.exposure));
@@ -155,10 +216,16 @@ export function mount({
     // A paused camera change is deferred; the existing shutter stays frozen.
     if (hidden) return;
     if (!isPaused) {
-      const stamp = Number.isFinite(timestamp) && Math.abs(timestamp - now()) < 10000 ? timestamp : now();
+      const stamp =
+        Number.isFinite(timestamp) && Math.abs(timestamp - now()) < 10000
+          ? timestamp
+          : now();
       // Bound stale clocks if the host suspends ticks without a visibility event.
       const elapsed = Math.min(0.05, Math.max(0, (stamp - lastWall) / 1000));
-      const clockScale = Math.min(1, model.activeDuration / Math.max(lastStep, 1e-6));
+      const clockScale = Math.min(
+        1,
+        model.activeDuration / Math.max(lastStep, 1e-6),
+      );
       model.recordCamera(manual.x, manual.y, model.time + elapsed * clockScale);
     }
     invalidate();
@@ -167,23 +234,35 @@ export function mount({
     const value = model.activeDuration <= lastStep + 1e-9 ? 1 : model.progress;
     ring.style.strokeDashoffset = String(113.097 * (1 - value));
     progress.setAttribute('aria-valuenow', String(Math.round(value * 100)));
-    progress.setAttribute('aria-valuetext', isPaused ? 'Exposure paused' : `${Math.round(value * 100)} percent complete`);
+    progress.setAttribute(
+      'aria-valuetext',
+      isPaused
+        ? 'Exposure paused'
+        : `${Math.round(value * 100)} percent complete`,
+    );
   }
 
   function configureDetector() {
     const size = detectorDimensions(width, height, model.frame.duration);
     workspace.minStarFlux = size.faintThreshold;
-    if (size.width === detectorWidth && size.height === detectorHeight && detectorImage) return;
+    if (
+      size.width === detectorWidth &&
+      size.height === detectorHeight &&
+      detectorImage
+    )
+      return;
     detectorWidth = size.width;
     detectorHeight = size.height;
     backgroundMap = detectorBackground(detectorWidth, detectorHeight);
-    imageCanvas.width = detectorWidth; imageCanvas.height = detectorHeight;
+    imageCanvas.width = detectorWidth;
+    imageCanvas.height = detectorHeight;
     detectorImage = imageContext.createImageData(detectorWidth, detectorHeight);
     samplesSerial = -1;
     signalDirty = imageDirty = true;
   }
   function resize(w, h, pixelRatio = 1) {
-    width = Math.max(1, w); height = Math.max(1, h);
+    width = Math.max(1, w);
+    height = Math.max(1, h);
     ratio = Math.max(1, Math.min(2, pixelRatio));
     canvas.width = Math.round(width * ratio);
     canvas.height = Math.round(height * ratio);
@@ -205,17 +284,39 @@ export function mount({
     if (lastSerial !== model.frame.serial) signalDirty = imageDirty = true;
     if (signalDirty) {
       configureDetector();
-      cachedSignal = integrateFrame(model.frame, model.sources, detectorWidth, detectorHeight, workspace);
+      cachedSignal = integrateFrame(
+        model.frame,
+        model.sources,
+        detectorWidth,
+        detectorHeight,
+        workspace,
+      );
       signalDirty = false;
     }
     if (imageDirty) {
       if (model.noise > 0 && samplesSerial !== model.frame.serial) {
-        samples = detectorSamples(cachedSignal.length, (model.seed ^ Math.imul(model.frame.serial + 1, 0x9e3779b1)) >>> 0, sampleStorage);
+        samples = detectorSamples(
+          cachedSignal.length,
+          (model.seed ^ Math.imul(model.frame.serial + 1, 0x9e3779b1)) >>> 0,
+          sampleStorage,
+        );
         samplesSerial = model.frame.serial;
       }
-      if (!detectorImage) detectorImage = imageContext.createImageData(detectorWidth, detectorHeight);
-      developFrame(cachedSignal, samples, detectorWidth, detectorHeight, model.noise,
-        backgroundMap, detectorImage.data, frameGain(model.frame.duration));
+      if (!detectorImage)
+        detectorImage = imageContext.createImageData(
+          detectorWidth,
+          detectorHeight,
+        );
+      developFrame(
+        cachedSignal,
+        samples,
+        detectorWidth,
+        detectorHeight,
+        model.noise,
+        backgroundMap,
+        detectorImage.data,
+        frameGain(model.frame.duration),
+      );
       imageContext.putImageData(detectorImage, 0, 0);
       imageDirty = false;
       lastSerial = model.frame.serial;
@@ -229,22 +330,38 @@ export function mount({
     context.strokeStyle = 'rgba(166,175,255,.40)';
     context.lineWidth = 1;
     context.beginPath();
-    const cx = width / 2, cy = height / 2, inset = Math.max(30, Math.min(width, height) * 0.105);
+    const cx = width / 2,
+      cy = height / 2,
+      inset = Math.max(30, Math.min(width, height) * 0.105);
     const canvasTop = canvas.getBoundingClientRect?.().top ?? 0;
     const controlsTop = controls.getBoundingClientRect?.().top;
     const top = Math.max(inset, Math.min(108, height * 0.18));
-    const bottom = Number.isFinite(controlsTop) && controlsTop > canvasTop ?
-      Math.min(height - inset, controlsTop - canvasTop - 16) : height - inset;
+    const bottom =
+      Number.isFinite(controlsTop) && controlsTop > canvasTop
+        ? Math.min(height - inset, controlsTop - canvasTop - 16)
+        : height - inset;
     for (const [x, y, sx, sy] of [
-      [inset, top, 1, 1], [width - inset, top, -1, 1],
-      ...(bottom > top + 40 ? [[inset, bottom, 1, -1], [width - inset, bottom, -1, -1]] : []),
+      [inset, top, 1, 1],
+      [width - inset, top, -1, 1],
+      ...(bottom > top + 40
+        ? [
+            [inset, bottom, 1, -1],
+            [width - inset, bottom, -1, -1],
+          ]
+        : []),
     ]) {
-      context.moveTo(x, y + sy * 16); context.lineTo(x, y); context.lineTo(x + sx * 16, y);
+      context.moveTo(x, y + sy * 16);
+      context.lineTo(x, y);
+      context.lineTo(x + sx * 16, y);
     }
-    context.moveTo(cx - 18, cy); context.lineTo(cx - 6, cy);
-    context.moveTo(cx + 6, cy); context.lineTo(cx + 18, cy);
-    context.moveTo(cx, cy - 18); context.lineTo(cx, cy - 6);
-    context.moveTo(cx, cy + 6); context.lineTo(cx, cy + 18);
+    context.moveTo(cx - 18, cy);
+    context.lineTo(cx - 6, cy);
+    context.moveTo(cx + 6, cy);
+    context.lineTo(cx + 18, cy);
+    context.moveTo(cx, cy - 18);
+    context.lineTo(cx, cy - 6);
+    context.moveTo(cx, cy + 6);
+    context.lineTo(cx, cy + 18);
     context.stroke();
     updateProgress();
   }
@@ -265,7 +382,8 @@ export function mount({
     if (disposed) return;
     disposed = true;
     ownAbort.abort();
-    if (pointer && canvas.hasPointerCapture?.(pointer.id)) canvas.releasePointerCapture(pointer.id);
+    if (pointer && canvas.hasPointerCapture?.(pointer.id))
+      canvas.releasePointerCapture(pointer.id);
     pointer = null;
     root.remove();
     imageCanvas.width = imageCanvas.height = 1;
@@ -277,8 +395,19 @@ export function mount({
     if (previousLabel === null) canvas.removeAttribute('aria-label');
     else canvas.setAttribute('aria-label', previousLabel);
   }
-  signal?.addEventListener('abort', dispose, { once: true, signal: ownAbort.signal });
+  signal?.addEventListener('abort', dispose, {
+    once: true,
+    signal: ownAbort.signal,
+  });
   if (signal?.aborted) dispose();
   updateProgress();
-  return { resize, update, draw, snapshot, dispose, setPaused, escape: () => false };
+  return {
+    resize,
+    update,
+    draw,
+    snapshot,
+    dispose,
+    setPaused,
+    escape: () => false,
+  };
 }

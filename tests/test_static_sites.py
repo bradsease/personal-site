@@ -49,7 +49,10 @@ class StaticSiteTests(unittest.TestCase):
     def test_only_home_and_error_pages_remain(self):
         for site in SITES:
             with self.subTest(site=site):
-                pages = sorted(str(p.relative_to(public(site))) for p in public(site).rglob("*.html"))
+                pages = sorted(
+                    str(p.relative_to(public(site)))
+                    for p in public(site).rglob("*.html")
+                )
                 self.assertEqual(pages, ["404.html", "index.html"])
 
     def test_required_public_files_exist(self):
@@ -73,15 +76,17 @@ class StaticSiteTests(unittest.TestCase):
                     elements = Page(file).elements
                     self.assertEqual(sum(tag == "main" for tag, _ in elements), 1)
                     for tag, attrs in elements:
-                        interactive_home = site == "bradsease" and file.name == "index.html"
+                        interactive_home = (
+                            site == "bradsease" and file.name == "index.html"
+                        )
                         forbidden = ("base", "iframe", "object", "embed")
                         if not interactive_home:
                             forbidden += ("script", "nav", "input")
-                        self.assertNotIn(
-                            tag, forbidden
-                        )
+                        self.assertNotIn(tag, forbidden)
                         if tag == "script":
-                            self.assertEqual(attrs, {"type": "module", "src": "/js/main.js"})
+                            self.assertEqual(
+                                attrs, {"type": "module", "src": "/js/main.js"}
+                            )
                         if "src" in attrs:
                             self.assert_local_file(site, attrs["src"])
                         if tag == "link":
@@ -90,7 +95,9 @@ class StaticSiteTests(unittest.TestCase):
                             self.assertNotIn("alternate", rel)
                             if "stylesheet" in rel or "icon" in rel:
                                 self.assert_local_file(site, attrs["href"])
-                        for inline_url in re.findall(r"url\([\"']?([^\"')]+)[\"']?\)", attrs.get("style", "")):
+                        for inline_url in re.findall(
+                            r"url\([\"']?([^\"')]+)[\"']?\)", attrs.get("style", "")
+                        ):
                             self.assert_local_file(site, inline_url)
 
     def test_styles_need_only_local_fonts(self):
@@ -103,7 +110,9 @@ class StaticSiteTests(unittest.TestCase):
                 urls = re.findall(r"url\([\"']?([^\"')]+)[\"']?\)", css)
                 expected = {"/fonts/lato-bold.woff2", "/fonts/merriweather-light.woff2"}
                 if site == "bradsease":
-                    expected.update({"/fonts/icons-solid.woff2", "/fonts/icons-brands.woff2"})
+                    expected.update(
+                        {"/fonts/icons-solid.woff2", "/fonts/icons-brands.woff2"}
+                    )
                 self.assertEqual(set(urls), expected)
                 self.assertEqual(
                     {p.name for p in (public(site) / "fonts").iterdir()},
@@ -111,7 +120,9 @@ class StaticSiteTests(unittest.TestCase):
                 )
                 for url in urls:
                     self.assert_local_file(site, url)
-                    self.assertEqual((public(site) / url.lstrip("/")).read_bytes()[:4], b"wOF2")
+                    self.assertEqual(
+                        (public(site) / url.lstrip("/")).read_bytes()[:4], b"wOF2"
+                    )
 
     def test_home_canonical_and_image(self):
         for site, origin in SITES.items():
@@ -147,12 +158,16 @@ class StaticSiteTests(unittest.TestCase):
                 for file in public(site).rglob("*.html"):
                     for _, attrs in Page(file).elements:
                         path = urlsplit(attrs.get("href", "")).path
-                        self.assertFalse(path.startswith(("/tags/", "/categories/")), file)
+                        self.assertFalse(
+                            path.startswith(("/tags/", "/categories/")), file
+                        )
                         self.assertNotEqual(path, "/index.xml")
                 sitemap = ET.parse(public(site) / "sitemap.xml")
                 locations = [
                     node.text
-                    for node in sitemap.findall(".//{http://www.sitemaps.org/schemas/sitemap/0.9}loc")
+                    for node in sitemap.findall(
+                        ".//{http://www.sitemaps.org/schemas/sitemap/0.9}loc"
+                    )
                 ]
                 self.assertEqual(locations, [origin + "/"])
 
@@ -200,14 +215,24 @@ class StaticSiteTests(unittest.TestCase):
         self.assertIn("color-scheme: dark;", palette[1])
         colours = dict(re.findall(r"--([\w-]+):\s*(#[0-9a-f]{6});", palette[1]))
         spec = (BRAD_DESIGN / "README.md").read_text()
-        roles = re.findall(r"^\|\s*([\w-]+)\s*\|\s*`(#[\da-fA-F]{6})`\s*\|", spec, re.MULTILINE)
-        self.assertEqual(colours, {role.lower(): value.lower() for role, value in roles},
-                         "Keep the Twilight table and shared screen palette in sync")
+        roles = re.findall(
+            r"^\|\s*([\w-]+)\s*\|\s*`(#[\da-fA-F]{6})`\s*\|", spec, re.MULTILINE
+        )
+        self.assertEqual(
+            colours,
+            {role.lower(): value.lower() for role, value in roles},
+            "Keep the Twilight table and shared screen palette in sync",
+        )
 
         def luminance(hex_colour):
-            channels = [int(hex_colour[i:i + 2], 16) / 255 for i in (1, 3, 5)]
-            linear = [c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4 for c in channels]
-            return sum(c * weight for c, weight in zip(linear, (0.2126, 0.7152, 0.0722)))
+            channels = [int(hex_colour[i : i + 2], 16) / 255 for i in (1, 3, 5)]
+            linear = [
+                c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+                for c in channels
+            ]
+            return sum(
+                c * weight for c, weight in zip(linear, (0.2126, 0.7152, 0.0722))
+            )
 
         for surface in ("background", "artwork"):
             background = luminance(colours[surface])
@@ -219,7 +244,9 @@ class StaticSiteTests(unittest.TestCase):
                     self.assertGreaterEqual(contrast, 4.5)
                     self.assertIn(f"var(--{name})", css)
         self.assertIn("background-color: var(--background);", css)
-        self.assertRegex(css, r"a:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\)")
+        self.assertRegex(
+            css, r"a:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\)"
+        )
 
     def test_no_generator_or_package_install_is_needed(self):
         for site in SITES:
@@ -230,17 +257,26 @@ class StaticSiteTests(unittest.TestCase):
                 else:
                     scripts = list(public(site).rglob("*.js"))
                     self.assertTrue(scripts)
-                    self.assertTrue(all(p.is_relative_to(public(site) / "js") for p in scripts))
+                    self.assertTrue(
+                        all(p.is_relative_to(public(site) / "js") for p in scripts)
+                    )
                 self.assertEqual(list(public(site).rglob("package*.json")), [])
 
     def test_brad_module_boundary_and_local_library(self):
         base = public("bradsease") / "js"
         registry = (base / "registry.js").read_text()
         scenes = brad_experiences()
-        self.assertTrue(scenes, "Missing experience headings in the website specification")
-        self.assertEqual(len(scenes), len({scene for scene, _ in scenes}), "Duplicate scene fragment")
-        self.assertEqual(re.findall(r"id:\s*'([^']+)',\s*accessibleName:\s*'([^']+)'", registry),
-                         scenes, "Registry names, fragments and order must match the specification")
+        self.assertTrue(
+            scenes, "Missing experience headings in the website specification"
+        )
+        self.assertEqual(
+            len(scenes), len({scene for scene, _ in scenes}), "Duplicate scene fragment"
+        )
+        self.assertEqual(
+            re.findall(r"id:\s*'([^']+)',\s*accessibleName:\s*'([^']+)'", registry),
+            scenes,
+            "Registry names, fragments and order must match the specification",
+        )
         published = {path.parent.name for path in (base / "scenes").glob("*/index.js")}
         self.assertEqual(published, {scene for scene, _ in scenes})
         for scene, _ in scenes:
@@ -269,9 +305,18 @@ class StaticSiteTests(unittest.TestCase):
     def test_brad_visual_references_cover_the_spec(self):
         folder = BRAD_DESIGN / "references"
         index = (folder / "README.md").read_text()
-        self.assertIn("](references/README.md)", (BRAD_DESIGN / "README.md").read_text())
-        expected = ["Profile", "Gallery", *(name for _, name in brad_experiences()), "404"]
-        rows = [line for line in index.splitlines() if line.startswith("|") and "![" in line]
+        self.assertIn(
+            "](references/README.md)", (BRAD_DESIGN / "README.md").read_text()
+        )
+        expected = [
+            "Profile",
+            "Gallery",
+            *(name for _, name in brad_experiences()),
+            "404",
+        ]
+        rows = [
+            line for line in index.splitlines() if line.startswith("|") and "![" in line
+        ]
         self.assertEqual([row.split("|")[1].strip() for row in rows], expected)
         for view, row in zip(expected, rows):
             with self.subTest(view=view):

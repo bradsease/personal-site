@@ -19,9 +19,11 @@ const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const stars = Array.from({ length: 320 }, (_, i) => {
   const size = i % 9 ? 0 : 0.5;
   const alpha = i % 3 ? '55' : 'aa';
-  return `${Math.random()*100}vw ${Math.random()*100}vh 0 ${size}px #c6d3ff${alpha}`;
+  return `${Math.random() * 100}vw ${Math.random() * 100}vh 0 ${size}px #c6d3ff${alpha}`;
 });
-document.querySelector('#identity').style.setProperty('--stars', stars.join(','));
+document
+  .querySelector('#identity')
+  .style.setProperty('--stars', stars.join(','));
 
 const snapshots = new Map();
 const tiles = new Map();
@@ -45,7 +47,9 @@ const clock = createClock((dt, dirty) => {
   try {
     const changed = !paused && active.scene.update(dt);
     if (changed || dirty) active.scene.draw();
-  } catch (error) { fail(error); }
+  } catch (error) {
+    fail(error);
+  }
 });
 
 function announce(message) {
@@ -55,7 +59,7 @@ function fragment() {
   return location.hash.slice(1);
 }
 function entryFor(id) {
-  return experiences.find(entry => entry.id === id);
+  return experiences.find((entry) => entry.id === id);
 }
 function cancelAnimations() {
   for (const animation of animations) {
@@ -72,17 +76,27 @@ function animateNavigation(before) {
     const glyph = tile.querySelector('svg');
     const b = glyph.getBoundingClientRect();
     if (!a?.width || !b.width || typeof glyph.animate !== 'function') continue;
-    animations.push(glyph.animate([
-      { transform: `translate(${a.left - b.left + (a.width - b.width) / 2}px,${a.top - b.top + (a.height - b.height) / 2}px) scale(${a.width / b.width},${a.height / b.height})` },
-      { transform: 'none' },
-    ], { duration: 340, easing: 'cubic-bezier(.22,.72,.24,1)' }));
+    animations.push(
+      glyph.animate(
+        [
+          {
+            transform: `translate(${a.left - b.left + (a.width - b.width) / 2}px,${a.top - b.top + (a.height - b.height) / 2}px) scale(${a.width / b.width},${a.height / b.height})`,
+          },
+          { transform: 'none' },
+        ],
+        { duration: 340, easing: 'cubic-bezier(.22,.72,.24,1)' },
+      ),
+    );
   }
 }
 // A smooth scroll can finish at the old offset when the browser toolbar
 // collapses mid-scroll. Correct only a completed trip to that exact target.
 let galleryTarget = null;
 function settleProfile() {
-  if (galleryTarget !== null && Math.abs(profile.scrollTop - galleryTarget) < 1) {
+  if (
+    galleryTarget !== null &&
+    Math.abs(profile.scrollTop - galleryTarget) < 1
+  ) {
     profile.scrollTop = launch.offsetTop;
   }
   galleryTarget = null;
@@ -108,7 +122,8 @@ function layout(entry) {
   const changingLayout = stage.classList.contains('live') !== !!entry;
   const before = new Map();
   if (changingLayout && originRow && !reduced.matches) {
-    for (const [id, tile] of tiles) before.set(id, tile.querySelector('svg').getBoundingClientRect());
+    for (const [id, tile] of tiles)
+      before.set(id, tile.querySelector('svg').getBoundingClientRect());
   }
   profile.hidden = !!entry;
   viewport.hidden = transport.hidden = controls.hidden = home.hidden = !entry;
@@ -140,7 +155,12 @@ function playback() {
 function setPaused(value) {
   paused = value;
   playback();
-  try { active?.scene.setPaused?.(value); } catch (error) { fail(error); return; }
+  try {
+    active?.scene.setPaused?.(value);
+  } catch (error) {
+    fail(error);
+    return;
+  }
   clock.pause(value);
   clock.invalidate();
   announce(value ? 'Paused' : 'Playing');
@@ -150,11 +170,17 @@ function disposeActive() {
   if (!active) return;
   const outgoing = active;
   active = null;
-  try { snapshots.set(outgoing.entry.id, outgoing.scene.snapshot()); }
-  catch (error) { console.warn('Scene snapshot unavailable', error); }
+  try {
+    snapshots.set(outgoing.entry.id, outgoing.scene.snapshot());
+  } catch (error) {
+    console.warn('Scene snapshot unavailable', error);
+  }
   outgoing.abort.abort();
-  try { outgoing.scene.dispose(); }
-  catch (error) { console.warn('Scene cleanup failed', error); }
+  try {
+    outgoing.scene.dispose();
+  } catch (error) {
+    console.warn('Scene cleanup failed', error);
+  }
   outgoing.canvas.hidden = true;
   outgoing.canvas.style.cursor = '';
   controls.replaceChildren();
@@ -162,7 +188,8 @@ function disposeActive() {
 }
 function handleWebGLContextLost(event) {
   event.preventDefault();
-  if (active?.canvas === event.currentTarget) fail(new Error('WebGL context lost'));
+  if (active?.canvas === event.currentTarget)
+    fail(new Error('WebGL context lost'));
 }
 function releaseWebGL() {
   webglCanvas?.removeEventListener('webglcontextlost', handleWebGLContextLost);
@@ -203,7 +230,9 @@ async function show(id) {
     layout(null);
     if (id) {
       history.replaceState(null, '', location.pathname + location.search);
-      announce('This experience is unavailable. The profile and other experiences are available.');
+      announce(
+        'This experience is unavailable. The profile and other experiences are available.',
+      );
     }
     return;
   }
@@ -213,18 +242,27 @@ async function show(id) {
   let scene;
   try {
     const modulePromise = entry.load();
-    const libraryPromise = entry.renderer === 'three' && !three
-      ? import('./shared/three.js') : Promise.resolve(three);
-    const [module, library] = await Promise.all([modulePromise, libraryPromise]);
+    const libraryPromise =
+      entry.renderer === 'three' && !three
+        ? import('./shared/three.js')
+        : Promise.resolve(three);
+    const [module, library] = await Promise.all([
+      modulePromise,
+      libraryPromise,
+    ]);
     if (token !== generation) return;
-    if (typeof module.mount !== 'function') throw new Error('Scene mount is unavailable');
+    if (typeof module.mount !== 'function')
+      throw new Error('Scene mount is unavailable');
     let canvas, renderer;
     if (entry.renderer === 'three') {
       three = library;
       if (!webgl) {
         webglCanvas = makeCanvas();
         webgl = three.createRenderer(webglCanvas);
-        webglCanvas.addEventListener('webglcontextlost', handleWebGLContextLost);
+        webglCanvas.addEventListener(
+          'webglcontextlost',
+          handleWebGLContextLost,
+        );
       }
       three.resetRenderer(webgl);
       canvas = webglCanvas;
@@ -238,16 +276,25 @@ async function show(id) {
     abort = new AbortController();
     paused = reduced.matches;
     controls.className = entry.id;
-    canvas.setAttribute('aria-label', `${entry.accessibleName} interactive view`);
+    canvas.setAttribute(
+      'aria-label',
+      `${entry.accessibleName} interactive view`,
+    );
     scene = module.mount({
-      canvas, renderer, controls, signal: abort.signal,
-      state: snapshots.get(entry.id), invalidate: () => {
+      canvas,
+      renderer,
+      controls,
+      signal: abort.signal,
+      state: snapshots.get(entry.id),
+      invalidate: () => {
         if (token === generation) {
           ranges.sync();
           clock.invalidate();
         }
       },
-      announce: message => { if (token === generation) announce(message); },
+      announce: (message) => {
+        if (token === generation) announce(message);
+      },
       paused,
     });
     if (token !== generation) {
@@ -256,7 +303,8 @@ async function show(id) {
       return;
     }
     for (const method of ['resize', 'update', 'draw', 'snapshot', 'dispose']) {
-      if (typeof scene?.[method] !== 'function') throw new Error(`Scene lacks ${method}`);
+      if (typeof scene?.[method] !== 'function')
+        throw new Error(`Scene lacks ${method}`);
     }
     active = { entry, scene, abort, canvas, renderer };
     ranges.sync();
@@ -272,7 +320,11 @@ async function show(id) {
     if (token !== generation) return;
     abort?.abort();
     if (!active) {
-      try { scene?.dispose?.(); } catch { /* preserve the original failure */ }
+      try {
+        scene?.dispose?.();
+      } catch {
+        /* preserve the original failure */
+      }
     }
     fail(error);
   } finally {
@@ -287,15 +339,22 @@ function fail(error) {
   releaseWebGL();
   // Failed partial mounts can have populated the controls before returning.
   controls.replaceChildren();
-  viewport.querySelectorAll('canvas').forEach(canvas => { canvas.hidden = true; });
+  viewport.querySelectorAll('canvas').forEach((canvas) => {
+    canvas.hidden = true;
+  });
   layout(null);
   stage.removeAttribute('aria-busy');
   restoreHomeHistory();
-  announce('This experience could not open. Your profile and other experiences are available.');
+  announce(
+    'This experience could not open. Your profile and other experiences are available.',
+  );
 }
 function select(id) {
   // A history traversal is asynchronous; preserve a new choice made during it.
-  if (homeRequested) { deferredSelection = id; return; }
+  if (homeRequested) {
+    deferredSelection = id;
+    return;
+  }
   if (active?.entry.id === id && !pending) return;
   const target = '#' + id;
   if (entryFor(fragment())) {
@@ -350,20 +409,24 @@ explore.addEventListener('click', () => scrollProfile(true));
 up.addEventListener('click', () => scrollProfile(false));
 home.hidden = true;
 playback();
-window.addEventListener('keydown', event => {
+window.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
   if (!active && !pending) {
     if (profile.scrollTop > 0) scrollProfile(false);
     return;
   }
   event.preventDefault();
-  if (active?.scene.escape?.() === true) { clock.invalidate(); return; }
+  if (active?.scene.escape?.() === true) {
+    clock.invalidate();
+    return;
+  }
   returnHome();
 });
 function followLocation() {
   if (homeRequested) {
     homeRequested = false;
-    if (fragment()) history.replaceState(null, '', location.pathname + location.search);
+    if (fragment())
+      history.replaceState(null, '', location.pathname + location.search);
     if (deferredSelection) {
       const id = deferredSelection;
       deferredSelection = null;
@@ -378,10 +441,14 @@ function followLocation() {
 window.addEventListener('popstate', followLocation);
 window.addEventListener('hashchange', followLocation);
 window.addEventListener('resize', () => {
-  try { resize(); } catch (error) { fail(error); }
+  try {
+    resize();
+  } catch (error) {
+    fail(error);
+  }
 });
 document.addEventListener('visibilitychange', () => clock.visibility());
-reduced.addEventListener('change', event => {
+reduced.addEventListener('change', (event) => {
   if (event.matches) {
     cancelAnimations();
     setPaused(true);
@@ -393,7 +460,7 @@ window.addEventListener('pagehide', () => {
   disposeActive();
   releaseWebGL();
 });
-window.addEventListener('pageshow', event => {
+window.addEventListener('pageshow', (event) => {
   if (event.persisted) void show(fragment());
 });
 // Direct links acquire a local home entry, so Back exits rather than leaving the site.

@@ -4,14 +4,14 @@ These screenshots show the [website specification](../README.md) in practice.
 Compare framing, text wrapping and control placement. Background stars on the
 profile and in Missions vary on reload.
 
-| View | Desktop · 1440 × 900 | Phone · 390 × 844 |
-| --- | --- | --- |
-| Profile | ![Portrait and contact links above the horizon](desktop-profile.webp) | ![Compact portrait and contacts](phone-profile.webp) |
-| Gallery | ![Three full-width rows with descriptions and previews](desktop-gallery.webp) | ![Three rows with wrapped descriptions](phone-gallery.webp) |
-| Control | ![Spacecraft above a single row of controls](desktop-control.webp) | ![Spacecraft above two rows of controls](phone-control.webp) |
-| Astrometry | ![Satellite trails and two centered sliders](desktop-astrometry.webp) | ![Portrait star field with both sliders visible](phone-astrometry.webp) |
-| Missions | ![LEO description beside the globe](desktop-missions.webp) | ![LEO description below the globe](phone-missions.webp) |
-| 404 | ![Page Not Found and link home](desktop-404.webp) | ![Link home above the horizon](phone-404.webp) |
+| View       | Desktop · 1440 × 900                                                          | Phone · 390 × 844                                                       |
+| ---------- | ----------------------------------------------------------------------------- | ----------------------------------------------------------------------- |
+| Profile    | ![Portrait and contact links above the horizon](desktop-profile.webp)         | ![Compact portrait and contacts](phone-profile.webp)                    |
+| Gallery    | ![Three full-width rows with descriptions and previews](desktop-gallery.webp) | ![Three rows with wrapped descriptions](phone-gallery.webp)             |
+| Control    | ![Spacecraft above a single row of controls](desktop-control.webp)            | ![Spacecraft above two rows of controls](phone-control.webp)            |
+| Astrometry | ![Satellite trails and two centered sliders](desktop-astrometry.webp)         | ![Portrait star field with both sliders visible](phone-astrometry.webp) |
+| Missions   | ![LEO description beside the globe](desktop-missions.webp)                    | ![LEO description below the globe](phone-missions.webp)                 |
+| 404        | ![Page Not Found and link home](desktop-404.webp)                             | ![Link home above the horizon](phone-404.webp)                          |
 
 ## Refresh a pair
 
