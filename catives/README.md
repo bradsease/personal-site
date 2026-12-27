@@ -25,9 +25,9 @@ This site does not load fonts, styles, or images from another site.
 
 ## Publish and check
 
-The existing Nginx service serves `index/public`. Its settings have not changed.
+The web server serves `index/public`. Server and deployment settings are maintained separately.
 Serve that folder with a static web server for a local preview.
-A simple preview server might not reproduce Nginx's custom 404 response.
+A simple preview server might not reproduce the production custom 404 response.
 See the [shared tests](../README.md#tests).
 
 The empty document titles remain unchanged.

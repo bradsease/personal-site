@@ -8,7 +8,7 @@ All files needed to display the pages are stored with each site.
 - [Brad and Cat](bradandcat/README.md)
 - [Cat Ives](catives/README.md)
 
-The existing Docker, Nginx, and Traefik settings serve the sites without changes.
+Web-server and deployment configuration is maintained separately from this repository.
 Each `index/public` folder is independent. No site loads files from another site.
 The Tags and Categories pages, feeds, and empty error-page menus have been removed.
 Each sitemap lists only its own home page.
