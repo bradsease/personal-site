@@ -237,17 +237,3 @@
     .atlas[data-place="l2"] .caption { bottom: 84px; }
   }
 }
-
-@media screen {
-  .atlas .location { margin-top: 6px; font-variant-numeric: tabular-nums; }
-  @media (max-width: 900px), (max-height: 480px) {
-    #portfolio .atlas[data-place="geo"] .callouts button { gap: 5px; font-size: 13px; }
-    .atlas[data-place="geo"] .metrics { font-size: 12px; }
-    .atlas[data-place="geo"] .metrics i { width: 6px; margin: 0; }
-  }
-}
-@media screen and (max-height: 374px) {
-  #portfolio .atlas[data-place="geo"] .callouts button { min-height: 34px; }
-  .atlas[data-place="geo"] .caption:has(.metrics) p { display: none; }
-  .atlas[data-place="geo"] .caption .metrics { font-size: 11px; }
-}

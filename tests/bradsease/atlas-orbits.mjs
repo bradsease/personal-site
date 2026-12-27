@@ -1,13 +1,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { atDay, days, earth, epoch, groundPosition, orbits, position, rad, tau, trajectory }
+import { atDay, days, earth, epoch, orbits, position, rad, tau, trajectory }
   from '../../bradsease/design/missions/orbits.js';
 import { missions } from '../../bradsease/design/missions/data.js';
 
 const close = (a,b,tolerance = 1e-6) => assert.ok(Math.abs(a-b) < tolerance, `${a} ≠ ${b}`);
 
-test('all eighteen atlas entries have trajectories', () => {
-  assert.equal(Object.keys(missions).length, 18);
+test('all eleven missions have trajectories', () => {
+  assert.equal(Object.keys(missions).length, 11);
   for (const id in missions) assert.ok(trajectory(id).length > 350, id);
 });
 
@@ -15,7 +15,7 @@ test('nominal orbits recover altitude and signed inclination from 3D points', ()
   const expected = {
     aqua: [705,98.2], aura: [705,98.2], terra: [705,98.2],
     jpss: [824,98.7], ice: [496,92], goes16: [35786,0], goes17: [35786,0],
-    lro: [50,90],
+    tdrss: [35786,7], lro: [50,90],
   };
   for (const [id,[height,tilt]] of Object.entries(expected)) {
     const orbit = orbits[id];
@@ -39,7 +39,7 @@ test('A-Train spacing and local crossing times retain their relative geometry', 
   close((terra.node-180-aqua.node)/15, -3);
 });
 
-test('GOES slots remain fixed for a sidereal day', () => {
+test('GOES slots remain fixed for a sidereal day, while TDRS varies in latitude', () => {
   for (const [id, longitude] of [['goes16',-75.2],['goes17',-137]]) {
     for (let i=0; i<=24; i++) {
       const [x,y,z] = position(orbits[id],i*earth.rotation/24);
@@ -49,38 +49,9 @@ test('GOES slots remain fixed for a sidereal day', () => {
       close(z, 0);
     }
   }
-});
-
-test('the active relay snapshot covers all eight operational TDRS spacecraft', () => {
-  // Geocentric longitudes at 00:00 UTC on 27 Dec 2026, rounded to 0.01°.
-  const fleet = [
-    [3, 19548, -48.77], [5, 21639, -166.95], [6, 22314, -46.92],
-    [7, 23613, 88.53], [8, 26388, 85.52], [11, 39070, -174.52],
-    [12, 39504, -41.14], [13, 42915, -11.59],
-  ];
-  assert.equal(Object.keys(missions).filter(id => id.startsWith('tdrs')).length, fleet.length);
-  for (const [number, norad, longitude] of fleet) {
-    const id = `tdrs${number}`;
-    const orbit = orbits[id];
-    assert.equal(missions[id].name, `TDRS-${number}`);
-    assert.equal(missions[id].norad, norad);
-    const path = trajectory(id);
-    assert.equal(path.length, 361);
-    close(groundPosition(path[0], 0).longitude, longitude, .01);
-    const latitudes = [];
-    for (let i=0; i<720; i++) {
-      const t = i * earth.rotation / 720;
-      const point = position(orbit, t);
-      if (i % 2 === 0) point.forEach((value,j) => close(value, path[i/2][j]));
-      const ground = groundPosition(point,t);
-      assert.ok(ground.altitude > 35550 && ground.altitude < 36000);
-      close(ground.longitude, longitude, 2);
-      latitudes.push(ground.latitude);
-    }
-    close(Math.max(...latitudes), orbit.inclination, .05);
-    close(Math.min(...latitudes), -orbit.inclination, .05);
-    assert.deepEqual(position(orbit,earth.rotation), path[0]);
-  }
+  close(orbits.tdrss.period, earth.rotation);
+  assert.ok(trajectory('tdrss').some(p => p[2] > 5000));
+  assert.ok(trajectory('tdrss').some(p => p[2] < -5000));
 });
 
 test('daily forecasts are synchronized, spatial, continuous and never artificially closed', () => {
