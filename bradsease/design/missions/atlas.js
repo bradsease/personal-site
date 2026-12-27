@@ -2,7 +2,7 @@ import { THREE as T, disposeTree } from '../../shared/three.js';
 import { button } from '../../shared/controls.js';
 import { drag, element, overlay, tool } from './common.js';
 import { missions } from './data.js';
-import { atDay, days, earth, epoch, moon, orbits, position, rad, tau, trajectory } from './orbits.js';
+import { atDay, days, earth, epoch, groundPosition, moon, orbits, position, rad, tau, trajectory } from './orbits.js';
 
 // Each view has a single linear scale, an initial camera pose and a clock rate.
 // Label angles are screen layout preferences only, never orbital elements.
@@ -13,9 +13,13 @@ const views = {
     labels: { ice: -146, terra: 142, aqua: -57, aura: -9, jpss: 58 },
   },
   geo: {
-    name: 'GEO', title: 'GEO', unit: orbits.goes16.radius, rate: 1600, yaw: -1, pitch: 32,
-    text: 'One orbit takes one turn of Earth. In this Earth-fixed view, GOES East and West hold their longitudes while a relay moves north and south.',
-    labels: { goes17: 136, goes16: 76, tdrss: 20 },
+    name: 'GEO', title: 'GEO', unit: orbits.goes16.radius, rate: 1600, yaw: 17, pitch: 42,
+    text: 'Eight NASA relays move north and south over three oceans. Compare their paths with the historical GOES East and West slots on the equator.',
+    // Two columns ordered by projected position in the opening view.
+    columns: [
+      ['tdrs8', 'tdrs7', 'tdrs11', 'tdrs5', 'goes17'],
+      ['tdrs13', 'tdrs6', 'tdrs3', 'tdrs12', 'goes16'],
+    ],
   },
   moon: {
     name: 'Moon', title: 'Moon', unit: moon.radius, rate: 130, yaw: -90, pitch: 11,
@@ -30,7 +34,9 @@ const views = {
 };
 const colors = {
   ice: '#76efff', terra: '#c0adff', aqua: '#84beff', aura: '#ff9fb9', jpss: '#8ef6c7',
-  goes16: '#b0c9ff', goes17: '#b0c9ff', tdrss: '#8ef6c7', lro: '#8ddfff',
+  goes16: '#b0c9ff', goes17: '#b0c9ff', lro: '#8ddfff',
+  tdrs3: '#85eaca', tdrs5: '#eda9d4', tdrs6: '#aeeaa0', tdrs7: '#76efff',
+  tdrs8: '#97bcff', tdrs11: '#baa5ff', tdrs12: '#73e1e6', tdrs13: '#fff0ae',
   webb: '#b6acff', roman: '#77e9e5',
 };
 
@@ -120,15 +126,19 @@ export function mount(ctx) {
   let lastDay = -1, linksDirty = true;
 
   function emphasize(id) {
+    const geo = place === 'geo';
     for (const item of labels) {
       const { key, line, marker, node } = item;
       const active = key === id;
       line.material.color.set(active ? '#ffce87' : colors[key]);
-      line.material.opacity = active ? 1 : id ? .25 : .84;
+      const normalOpacity = geo ? .48 : .84;
+      line.material.opacity = active ? 1 : id ? normalOpacity * .3 : normalOpacity;
+      if (geo) item.leader.style.opacity = active ? 1 : id ? .08 : .4;
       line.renderOrder = active ? 2 : 1;
       marker.material.color.copy(line.material.color);
       item.leader.style.color = active ? '#ffce87' : colors[key];
-      marker.scale.setScalar((active ? 5.5 : 3.5) / (scale || 1));
+      marker.scale.setScalar((active ? 5.5 : geo ? 3 : 3.5) / (scale || 1));
+      marker.renderOrder = active ? 4 : 3;
       node.setAttribute('aria-pressed', key === selected);
     }
     invalidate();
@@ -139,15 +149,23 @@ export function mount(ctx) {
     const mission = missions[key];
     if (mission) {
       const orbit = orbits[key];
-      const metrics = orbit
-        ? `<div class="metrics">${Math.round(orbit.altitude).toLocaleString('en-US')} km altitude <i></i> ${orbit.inclination}° inclination</div>`
-        : '<div class="metrics distance"></div>';
+      let metrics;
+      if (mission.norad) {
+        metrics = `<div class="metrics">${orbit.inclination.toFixed(2)}° inclination <i></i> NORAD ${mission.norad}</div>
+           <div class="metrics location"></div>`;
+      } else if (orbit) {
+        metrics = `<div class="metrics">${Math.round(orbit.altitude).toLocaleString('en-US')} km altitude <i></i> ${orbit.inclination}° inclination</div>`;
+      } else {
+        metrics = '<div class="metrics distance"></div>';
+      }
       content.innerHTML = `<div class="eyebrow">${mission.orbit} <i></i> ${mission.year}</div>
         <h1>${mission.name}</h1><h2>${mission.title}</h2><p>${mission.text}</p>${metrics}`;
     } else {
-      content.innerHTML = `<div class="eyebrow">Mission atlas <i></i> ${labels.length} ${labels.length === 1 ? 'mission' : 'missions'}</div>
+      const noun = place === 'geo' ? 'spacecraft' : labels.length === 1 ? 'mission' : 'missions';
+      const hint = place === 'geo' ? 'TDRS orbits · 27 Dec 2026' : 'Nominal orbits · Select a mission';
+      content.innerHTML = `<div class="eyebrow">Mission atlas <i></i> ${labels.length} ${noun}</div>
         <h1>${view.title}</h1><p>${view.text}</p>
-        <div class="hint">Nominal orbits · Select a mission</div>`;
+        <div class="hint">${hint}</div>`;
     }
     back.hidden = !key;
     announce(mission?.title ?? view.title);
@@ -168,21 +186,27 @@ export function mount(ctx) {
     disposeTree(tracks);
     tracks.clear();
     dots.replaceChildren();
-    labels = Object.entries(view.labels).map(([id, angle]) => {
+    const ids = view.columns ? view.columns.flat() : Object.keys(view.labels);
+    labels = ids.map(id => {
       const node = button(missions[id].name, `<b></b><span>${missions[id].name}</span>`,
         () => select(id === selected ? null : id));
       node.style.setProperty('--tint', colors[id]);
       node.onpointerenter = () => emphasize(id);
+      node.onfocus = () => emphasize(id);
+      node.onblur = () => emphasize(selected);
       node.onpointerleave = () => emphasize(selected);
       dots.append(node);
       const leader = element(dots, 'leader');
       const points = trajectory(id).map(v => point(v, view.unit));
       const line = new T.Line(new T.BufferGeometry().setFromPoints(points),
         new T.LineBasicMaterial({ transparent: true, depthWrite: false }));
-      const marker = new T.Mesh(new T.SphereGeometry(1, 16, 12), new T.MeshBasicMaterial());
+      const marker = new T.Mesh(new T.SphereGeometry(1, 16, 12), new T.MeshBasicMaterial({
+        // Draw the selected relay last where several projected markers coincide.
+        transparent: true, depthWrite: false,
+      }));
       line.add(marker);
       tracks.add(line);
-      return { key: id, node, leader, points, line, marker, angle: angle * rad };
+      return { key: id, node, leader, points, line, marker };
     });
     if (place === 'earth' || place === 'moon') {
       // The equator gives the inclination readout a visible reference plane.
@@ -233,24 +257,40 @@ export function mount(ctx) {
     cx = w * (stacked ? .5 : .655);
     const reserve = (h <= 670 ? 178 : 246) + (place === 'l2' ? 24 : 0);
     cy = stacked ? (h - reserve) / 2 : h * .48;
+    if (view.columns && h < 375 && !stacked) cy = h / 2 + 5;
     const halfWidth = (stacked ? w / 2 : w * .31) - 10;
     const halfHeight = Math.min(cy - 75, h - cy - 94);
     scale = Math.max(44, Math.min((halfWidth - (stacked ? 18 : 60)) / 1.23, (halfHeight - 19) / 1.24));
     if (place === 'l2') scale = Math.max(50, Math.min(halfWidth / 1.23, (halfHeight - 15) / 1.13));
+    if (view.columns) {
+      const widest = Math.max(...labels.map(({ node }) => node.offsetWidth));
+      scale = Math.max(40, Math.min(halfWidth - widest + (stacked ? 12 : 0), halfHeight - 10));
+    }
     Object.assign(camera, { left: -cx/scale, right: (w-cx)/scale, top: cy/scale, bottom: (cy-h)/scale });
     camera.updateProjectionMatrix();
     sky.style.cssText = `left:${cx}px;top:${cy}px;width:${scale*2*(place === 'geo' ? globe.scale.x : 1)}px`;
     sky.hidden = place === 'l2';
     emphasize(selected);
     for (const item of labels) {
-      const { node, angle } = item;
-      const side = Math.sign(Math.cos(angle));
-      node.className = side < 0 ? 'west' : 'east';
-      const reach = place === 'l2' ? .95 : 1.28;
-      const dx = Math.min(halfWidth - node.offsetWidth + 20, scale*reach*Math.abs(Math.cos(angle)));
-      const dy = Math.min(halfHeight - 9, scale*reach*Math.abs(Math.sin(angle)));
-      item.x = side * dx;
-      item.y = Math.sign(Math.sin(angle)) * dy;
+      const { node, key } = item;
+      if (view.columns) {
+        const column = view.columns.find(ids => ids.includes(key));
+        const side = column === view.columns[0] ? -1 : 1;
+        const row = column.indexOf(key) - (column.length - 1)/2;
+        const rowHeight = Math.max(node.offsetHeight, Math.min(scale*.43, (halfHeight - 17)/2));
+        node.className = side < 0 ? 'west' : 'east';
+        item.x = side * (scale + (stacked ? 12 : 18));
+        item.y = row * rowHeight;
+      } else {
+        const angle = view.labels[key] * rad;
+        const side = Math.sign(Math.cos(angle));
+        node.className = side < 0 ? 'west' : 'east';
+        const reach = place === 'l2' ? .95 : 1.28;
+        const dx = Math.min(halfWidth - node.offsetWidth + 20, scale*reach*Math.abs(Math.cos(angle)));
+        const dy = Math.min(halfHeight - 9, scale*reach*Math.abs(Math.sin(angle)));
+        item.x = side * dx;
+        item.y = Math.sign(Math.sin(angle)) * dy;
+      }
       node.style.left = (cx + item.x) + 'px';
       node.style.top = (cy + item.y) + 'px';
     }
@@ -316,7 +356,7 @@ export function mount(ctx) {
     draw() {
       const t = clocks[place];
       const l2 = place === 'l2';
-      frame.rotation.set(pose.pitch, pose.yaw, l2 ? 0 : .14, 'ZXY');
+      frame.rotation.set(pose.pitch, pose.yaw, l2 || place === 'geo' ? 0 : .14, 'ZXY');
       // Rotate around a point between Earth and L2 to keep both in frame.
       frame.position.set(l2 ? .42 : 0, 0, 0).applyQuaternion(frame.quaternion);
       // GEO follows Earth. Rotate the inertial planes and spacecraft together
@@ -328,6 +368,12 @@ export function mount(ctx) {
       for (const item of labels) {
         const v = l2 ? atDay(item.key,t) : position(orbits[item.key], t);
         item.marker.position.copy(point(v, view.unit));
+        if (item.key === selected && missions[selected].norad) {
+          const { latitude, longitude, altitude } = groundPosition(v, t);
+          const text = `${Math.round(altitude).toLocaleString('en-US')} km · ${Math.abs(latitude).toFixed(1)}° ${latitude < 0 ? 'S' : 'N'} · ${Math.abs(longitude).toFixed(1)}° ${longitude < 0 ? 'W' : 'E'}`;
+          const location = content.querySelector('.location');
+          if (location.textContent !== text) location.textContent = text;
+        }
         if (linksDirty || place === 'geo') link(item);
       }
       linksDirty = false;

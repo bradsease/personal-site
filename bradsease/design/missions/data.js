@@ -1,4 +1,16 @@
-// Years are launch dates, including the range of TDRS launches.
+import { relays } from './tdrs.js';
+
+function relayMission({ number, norad, year }) {
+  const ocean = [5, 11].includes(number) ? 'Pacific' : [7, 8].includes(number) ? 'Indian' : 'Atlantic';
+  const generation = number <= 7 ? 'first' : number === 8 ? 'second' : 'third';
+  return {
+    name: `TDRS-${number}`, title: `Tracking and Data Relay Satellite ${number}`,
+    year, orbit: 'Geosynchronous',
+    text: `This ${generation}-generation satellite relays signals between spacecraft and ground stations from above the ${ocean} Ocean.`,
+    norad, url: 'https://www.nasa.gov/mission/tracking-and-data-relay-satellites/',
+  };
+}
+
 export const missions = {
   webb: {
     name: 'JWST', title: 'James Webb Space Telescope', year: '2021', orbit: 'Sun–Earth L2',
@@ -10,11 +22,7 @@ export const missions = {
     text: 'Roman surveys huge stretches of sky in infrared light. Its wide field of view lets astronomers map galaxies and look for planets around distant stars.',
     url: 'https://science.nasa.gov/mission/roman-space-telescope/',
   },
-  tdrss: {
-    name: 'TDRSS', title: 'Tracking and Data Relay Satellite System', year: '1983–2017', orbit: 'Geosynchronous',
-    text: 'These satellites relay data between orbiters and the ground. One representative relay is shown.',
-    url: 'https://www.nasa.gov/missions/tdrs/tracking-and-data-relay-satellite-tdrs-generations-of-spacecraft/',
-  },
+  ...Object.fromEntries(Object.entries(relays).map(([id, relay]) => [id, relayMission(relay)])),
   goes16: {
     name: 'GOES-16', title: 'GOES East', year: '2016', orbit: 'Geostationary',
     text: 'From 75.2° W, GOES-16 tracked Atlantic hurricanes and lightning across the eastern United States.',

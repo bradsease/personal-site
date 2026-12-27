@@ -1,3 +1,4 @@
+import { relays } from './tdrs.js';
 import * as forecast from './forecast.js';
 
 export const earth = { radius: 6378.137, mu: 398600.4418, rotation: 86164.09 };
@@ -24,13 +25,24 @@ export const orbits = {
   ice: circle(earth, 496, 92, -165, 25),
   goes16: circle(earth, geoAltitude, 0, -75.2, 0),
   goes17: circle(earth, geoAltitude, 0, -137, 0),
-  tdrss: circle(earth, geoAltitude, 7, -130, 89),
+  ...relays,
   lro: circle(moon, 50, 90, -48, 65),
 };
 
 // Standard right-handed equatorial axes, in km. Phase increases in the
 // orbital plane, so inclinations over 90° yield retrograde ground motion.
 export function position(orbit, seconds) {
+  if (orbit.samples) {
+    // One sidereal day of SGP4 samples shares the GEO clock and repeats.
+    const index = (seconds % earth.rotation) / earth.rotation * (orbit.samples.length - 1);
+    const v = interpolate(orbit.samples, index);
+    // Interpolating across a chord alone produces a spurious altitude dip.
+    const i = Math.floor(index);
+    const r0 = Math.hypot(...orbit.samples[i]);
+    const r1 = Math.hypot(...orbit.samples[i+1]);
+    const scale = (r0 + (index-i) * (r1-r0)) / Math.hypot(...v);
+    return v.map(value => value * scale);
+  }
   const { radius, node, inclination, phase, period } = orbit;
   const u = phase * rad + seconds * tau / period;
   const a = radius * Math.cos(u);
@@ -41,16 +53,30 @@ export function position(orbit, seconds) {
           a * Math.sin(n) + c * Math.cos(n), b * Math.sin(inclination * rad)];
 }
 
+// Geocentric coordinates in the same rotating frame as the GEO view.
+export function groundPosition([x,y,z], seconds) {
+  const angle = Math.atan2(y,x) - tau * (seconds % earth.rotation) / earth.rotation;
+  return {
+    longitude: (angle / rad + 540) % 360 - 180,
+    latitude: Math.atan2(z, Math.hypot(x,y)) / rad,
+    altitude: Math.hypot(x,y,z) - earth.radius,
+  };
+}
+
 export const days = forecast.earth.length - 1;
 export const epoch = Date.parse(forecast.start);
 export function atDay(id, day) {
-  const values = forecast[id];
-  const i = Math.min(Math.floor(day), days - 1);
-  return values[i].map((value, j) => value + (day - i) * (values[i + 1][j] - value));
+  return interpolate(forecast[id], day);
+}
+
+function interpolate(values, index) {
+  const i = Math.min(Math.floor(index), values.length - 2);
+  return values[i].map((value, j) => value + (index - i) * (values[i + 1][j] - value));
 }
 
 export function trajectory(id) {
   const orbit = orbits[id];
   if (!orbit) return forecast[id];
+  if (orbit.samples) return orbit.samples;
   return Array.from({ length: 361 }, (_, i) => position(orbit, orbit.period * i / 360));
 }

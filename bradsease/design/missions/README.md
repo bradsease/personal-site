@@ -19,12 +19,12 @@ are enlarged for legibility. Lines show the orbit planes and moving dots show
 the vehicles. A dashed equator marks the reference plane in the LEO
 and lunar views. The views run at different accelerated rates.
 
-The model uses nominal circular orbits and Keplerian periods. Inclination is
+The LEO, GOES and LRO models use nominal circular orbits and Keplerian periods. Inclination is
 measured from the body's equator. The Earth radius is 6,378.137 km and the
 lunar radius is 1,737.4 km. The examples represent different mission phases.
 They omit precession, altitude decay, eccentricity and station keeping. Initial
 angles and lighting are illustrative. The years in the captions are launch
-dates, including the range of TDRS launches.
+dates.
 
 | Mission | Altitude | Inclination | Reference |
 | --- | ---: | ---: | --- |
@@ -34,7 +34,6 @@ dates, including the range of TDRS launches.
 | JPSS-1 | 824 km | 98.7° | [NASA CLIMCAPS user guide](https://docserver.gesdisc.eosdis.nasa.gov/public/project/Sounder/CLIMCAPS_V2_L2_README.pdf#page=8) |
 | ICESat-2 | 496 km | 92° | [NASA ICESat-2 technical description](https://icesat-2.gsfc.nasa.gov/sites/default/files/page_files/ICESat2_ATL22_ATBD_r002.pdf#page=17) |
 | GOES-16 and GOES-17 | 35,786 km | 0° | [NOAA operational longitudes](https://www.nesdis.noaa.gov/news/geostationary-operational-environmental-satellite-goes-east-and-west-visualization) |
-| TDRSS example | 35,786 km | 7° | [NASA relay inclination range](https://ntrs.nasa.gov/api/citations/20160007352/downloads/20160007352.pdf#page=18) |
 | LRO | 50 km | 90° | [NASA original mapping orbit](https://science.nasa.gov/svs/lro-ground-track/) |
 
 The original [A-Train design](https://assets.science.nasa.gov/content/dam/science/missions/a-train/publications/A-TrainFactSheet.pdf#page=3)
@@ -42,9 +41,34 @@ places Aura about 15 minutes behind Aqua with eight minutes of local time
 separation. Terra's 10:30 descending crossing sets its node relative to
 Aqua's 13:30 ascending crossing. The Earth-fixed GEO view shows the historical
 GOES East and West slots at 75.2° W and 137° W. The two GOES spacecraft share
-one equatorial ring. TDRSS is represented by one inclined relay. The GEO
-lines show instantaneous orbital planes, while the dots move relative to
-the rotating Earth.
+one equatorial ring.
+
+## Tracking and Data Relay Satellites
+
+GEO also shows all eight TDRS spacecraft marked operational (+) in the
+[CelesTrak satellite catalog](https://celestrak.org/pub/satcat.csv) on
+December 27, 2026. These are TDRS-3, -5, -6, -7, -8, -11, -12 and -13.
+This selection uses [catalog status](https://celestrak.org/satcat/status.php)
+for each spacecraft. [NASA’s 2025 summary](https://www.nasa.gov/missions/tdrs/tracking-and-data-relay-satellite-tdrs-generations-of-spacecraft/)
+gave an earlier count of seven. The catalog does not establish which relays
+were handling traffic at any particular time.
+
+[tdrs.csv](tdrs.csv) contains the matching [CelesTrak GP records](https://celestrak.org/NORAD/elements/gp.php?GROUP=tdrss&FORMAT=csv)
+with launch dates and status codes joined by NORAD ID. [tdrs.py](tdrs.py)
+uses SGP4 to propagate each set of elements for one sidereal day starting
+at 00:00 UTC on December 27. It rotates the TEME positions to align the
+initial frame with Greenwich using GMST. The atlas rotates the entire set
+of orbits together as Earth turns and repeats this snapshot.
+
+Each line shows a sampled path in space. The dots show the vehicles relative
+to Earth. Select a name to isolate its track and see the catalog inclination,
+NORAD ID, simulated altitude above the reference sphere, geocentric latitude
+and longitude. The readouts interpolate direction and radius between samples.
+They are intended for illustration and use no live telemetry.
+
+Run `uv run bradsease/design/missions/tdrs.py` to regenerate [tdrs.js](tdrs.js)
+from the archived records. The preview runs without Python packages or
+network requests to CelesTrak.
 
 ## Sun–Earth L2
 
