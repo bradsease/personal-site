@@ -1,16 +1,8 @@
-# Orbital atlas
+# Missions · Orbital atlas
 
-Run `python3 bradsease/design/missions/serve.py` from the repository root,
-then visit [the atlas](http://127.0.0.1:8001/#missions) or open
-[the homepage](http://127.0.0.1:8001/) and select Missions in the Experience gallery.
-The server listens on loopback. Stop it with Ctrl+C. The atlas needs WebGL 2
-and loads all assets locally.
-
-Choose LEO, GEO, Moon or L2. Drag the scene or use arrow keys with the
-canvas focused to inspect the geometry. Select a name to highlight a path.
-Escape closes the detail first, then returns to the gallery or profile. Pause freezes
-the clock while keeping camera controls available. The L2 forecast date
-advances automatically during playback.
+See the [website specification](../README.md) for interaction requirements.
+Start the [local preview](../../README.md#local-preview) and open
+[Missions](http://127.0.0.1:8080/#missions) with WebGL 2 enabled.
 
 ## Earth and Moon
 
@@ -72,7 +64,7 @@ assumed for either telescope.
 
 To regenerate the data, run `python3 bradsease/design/missions/horizons.py`
 with Python 3.12+ and network access. Horizons revises its forecasts and
-coverage over time. The preview uses the checked-in snapshot.
+coverage over time. The atlas uses the checked-in snapshot.
 
 Run `node --test tests/bradsease/atlas-orbits.mjs` for geometry and forecast
 checks. See [texture credits](../../index/public/js/scenes/missions/textures/credits.txt) for Solar System Scope

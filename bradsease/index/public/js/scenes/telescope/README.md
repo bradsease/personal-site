@@ -1,4 +1,4 @@
-# Telescope Imaging
+# Astrometry · Telescope imaging
 
 `index.js` exports `mount({ canvas, renderer, controls, signal, state,
 invalidate, announce, paused })`. `renderer` is a `CanvasRenderingContext2D`;
@@ -7,8 +7,8 @@ invalidate, announce, paused })`. `renderer` is a `CanvasRenderingContext2D`;
 The returned object implements `resize(width, height, pixelRatio)`,
 `update(activeSeconds)`, `draw()`, `snapshot()`, `dispose()`,
 `setPaused(boolean)`, and `escape()` (always `false`). The shell owns the
-animation loop and must exclude hidden/paused wall time. Call `setPaused`
-when the shared pause state changes, including reduced-motion startup.
+animation loop and must exclude hidden/paused wall time. Pass the initial
+pause state at mount and call `setPaused` on subsequent changes.
 `update` advances the SVG progress ring directly and requests an image draw
 only at shutter closure. Input uses `invalidate` for paused redraws.
 

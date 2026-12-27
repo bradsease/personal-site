@@ -1,22 +1,21 @@
 @media screen {
-  .study, #scene-controls.missions {
+  .atlas, #scene-controls.missions {
     font: 700 15px/1.4 Lato, sans-serif;
     color: #f4f6ff;
   }
-  .study {
+  .atlas {
     pointer-events: none;
     position: absolute;
     inset: 0;
-    --muted: #b5bfdc;
   }
-  .study button, .study a { pointer-events: auto; }
-  .study .eyebrow {
+  .atlas button, .atlas a { pointer-events: auto; }
+  .atlas .eyebrow {
     color: #b9c7ff;
     font: 12px/1.5 ui-monospace, monospace;
     text-transform: uppercase;
     letter-spacing: .12em;
   }
-  .study .eyebrow i, .metrics i {
+  .atlas .eyebrow i, .metrics i {
     display: inline-block;
     height: 1px;
     width: 24px;
@@ -24,24 +23,24 @@
     vertical-align: middle;
     margin: 0 5px;
   }
-  .study h1 {
+  .atlas h1 {
     color: #f5f6ff;
     font: bold clamp(32px, 4.65vw, 85px)/1.05 Lato, sans-serif;
     letter-spacing: -.045em;
     margin: 14px 0;
     text-transform: none;
   }
-  .study h2 {
+  .atlas h2 {
     font: bold clamp(15px, 1.25vw, 21px)/1.35 Lato, sans-serif;
     margin: 0 0 16px;
     color: #dce1ff;
   }
-  .study p {
+  .atlas p {
     color: #bcc7df;
     font: 300 clamp(14px, 1.13vw, 19px)/1.75 Merriweather, serif;
     margin: 0;
   }
-  .study .caption {
+  .atlas .caption {
     position: absolute;
     top: 49%;
     transform: translateY(-50%);
@@ -49,17 +48,17 @@
     width: 27%;
     max-width: 465px;
   }
-  .study .hint { margin-top: 28px; color: #939fc6; font-size: 14px; }
-  #portfolio .study .caption > button, #scene-controls.missions button {
+  .atlas .hint { margin-top: 28px; color: #939fc6; font-size: 14px; }
+  #portfolio .atlas .caption > button, #scene-controls.missions button {
     display: flex;
     gap: 8px;
     justify-content: center;
     align-items: center;
     padding: 8px 14px;
   }
-  #portfolio .study .caption > button {
+  #portfolio .atlas .caption > button {
     margin: 20px 0 0 -12px;
-    color: var(--blue);
+    color: var(--accent);
   }
   #portfolio #scene-controls.missions svg { width: 20px; height: 20px; }
   #viewport:has(.atlas) { background: radial-gradient(ellipse at 68% 54%, #172146, #080c1c 53%, #060811); }
@@ -115,7 +114,7 @@
     color: var(--amber);
     box-shadow: 0 0 0 6px #ffcb9224, 0 0 14px #ffb756;
   }
-  .study.stacked .caption {
+  .atlas.stacked .caption {
     width: auto;
     top: auto;
     bottom: max(13%, 94px);
@@ -124,24 +123,24 @@
     max-width: none;
     transform: none;
   }
-  .study.stacked h1 { margin: 6px 0; }
-  .study.stacked h2 { font-size: 15px; margin-bottom: 6px; }
-  .study.stacked p { font-size: 14px; line-height: 1.55; }
-  .study.stacked .hint { margin-top: 12px; }
-  #portfolio .study.stacked .caption > button { position: absolute; right: 0; top: 16px; margin: 0; }
+  .atlas.stacked h1 { margin: 6px 0; }
+  .atlas.stacked h2 { font-size: 15px; margin-bottom: 6px; }
+  .atlas.stacked p { font-size: 14px; line-height: 1.55; }
+  .atlas.stacked .hint { margin-top: 12px; }
+  #portfolio .atlas.stacked .caption > button { position: absolute; right: 0; top: 16px; margin: 0; }
   @media (max-width: 1024px), (max-height: 575px) {
-    .study .eyebrow { font-size: 10px; letter-spacing: .06em; }
-    .study .eyebrow i, .metrics i { width: 10px; }
-    .study .caption { width: 29%; left: 4%; }
-    .study p { font-size: 13px; line-height: 1.5; }
+    .atlas .eyebrow { font-size: 10px; letter-spacing: .06em; }
+    .atlas .eyebrow i, .metrics i { width: 10px; }
+    .atlas .caption { width: 29%; left: 4%; }
+    .atlas p { font-size: 13px; line-height: 1.5; }
     #portfolio #scene-controls.missions button { padding: 7px 10px; }
   }
   @media (max-height: 670px) {
-    .study .hint, .study .caption h2 { display: none; }
-    .study .caption { top: 51%; }
-    .study h1 { margin: 6px 0; }
-    .study.stacked p { font-size: 12px; line-height: 1.5; }
-    #portfolio .study .caption > button { margin-top: 6px; }
+    .atlas .hint, .atlas .caption h2 { display: none; }
+    .atlas .caption { top: 51%; }
+    .atlas h1 { margin: 6px 0; }
+    .atlas.stacked p { font-size: 12px; line-height: 1.5; }
+    #portfolio .atlas .caption > button { margin-top: 6px; }
   }
   .atlas .credits {
     position: absolute;
@@ -160,10 +159,10 @@
     #portfolio .atlas.stacked .caption > button { top: 12px; }
   }
   @media (max-height: 365px) {
-    .study:not(.stacked) .caption { width: 31%; }
-    .study:not(.stacked) .copy p { font-size: 11px; line-height: 1.35; }
-    .study:not(.stacked) .copy h1 { font-size: 24px; }
-    #portfolio .study .caption > button { margin-top: 0; }
+    .atlas:not(.stacked) .caption { width: 31%; }
+    .atlas:not(.stacked) .copy p { font-size: 11px; line-height: 1.35; }
+    .atlas:not(.stacked) .copy h1 { font-size: 24px; }
+    #portfolio .atlas .caption > button { margin-top: 0; }
     #portfolio #scene-controls.missions { bottom: 8px; }
   }
   .atlas .metrics { margin-top: 16px; color: #c5d9ff; font-size: clamp(13px,1.1vw,18px); }

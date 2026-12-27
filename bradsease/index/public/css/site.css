@@ -81,15 +81,17 @@ img {
   content: "\f084";
 }
 
-/* The old theme applied its page layout only to screens. */
+/* Twilight is shared by both pages. Leave print colors to the browser. */
 @media screen {
   :root {
     color-scheme: dark;
-    --background: #181a1d;
-    --text: #e0e3e7;
-    --heading: #f5f6f7;
-    --muted: #b5bcc6;
-    --accent: #82b7f5;
+    --background: #13162a;
+    --artwork: #0b0d1b;
+    --text: #d2d7fa;
+    --heading: #f5f5ff;
+    --muted: #b6bddd;
+    --accent: #a6afff;
+    --amber: #ffcf8e;
   }
 
   html {
@@ -157,34 +159,9 @@ img {
     border-style: none;
   }
 
-  .wrapper {
-    display: flex;
-    flex-direction: column;
+  main {
     min-height: 100vh;
-    width: 100%;
-  }
-
-  .error-page {
-    padding-top: 6rem;
-  }
-
-  .container {
-    width: 100%;
-    max-width: 90rem;
-    margin: 0 auto;
-    padding: 0 2rem;
-  }
-
-  .content {
-    display: flex;
-    flex: 1;
-    margin: 1.6rem 0 3.2rem;
-  }
-
-  .centered {
-    display: flex;
-    align-items: center;
-    justify-content: center;
+    min-height: 100dvh;
   }
 
   .about,
@@ -193,14 +170,15 @@ img {
   }
 
   .avatar img {
+    display: block;
+    margin: 0 auto;
     width: 20rem;
     height: auto;
     border-radius: 50%;
   }
 
-  .about h1,
-  .error h1 {
-    margin: 2rem 0 0.5rem;
+  .about h1 {
+    margin: 28px 0 0.5rem;
   }
 
   .about h2 {
@@ -210,21 +188,21 @@ img {
   }
 
   .about ul {
-    margin: 3rem 0 1rem;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 12px;
+    margin: 26px 0 0;
     padding: 0;
     list-style: none;
   }
 
-  .about li {
-    display: inline-block;
-    position: relative;
-  }
-
   .about li a {
-    margin: 0 1rem;
+    display: grid;
+    place-items: center;
+    width: 44px;
+    height: 44px;
     color: var(--text);
-    font-size: 1.6rem;
-    text-transform: uppercase;
   }
 
   .about li a:hover,
@@ -237,7 +215,9 @@ img {
   }
 
   .error h1 {
+    margin: 0;
     font-size: 4.6rem;
+    line-height: 1.15;
   }
 
   .error h2 {
@@ -245,11 +225,12 @@ img {
     font-size: 3.2rem;
   }
 
-  .footer {
-    width: 100%;
-    margin-bottom: 1rem;
-    text-align: center;
-    line-height: 2rem;
+  .error a {
+    display: inline-grid;
+    align-items: center;
+    min-height: 44px;
+    text-decoration: underline;
+    text-underline-offset: 0.2em;
   }
 
   @media only screen and (max-width: 768px) {
@@ -265,13 +246,13 @@ img {
       line-height: 3rem;
     }
     .avatar img {
-      width: 10rem;
+      width: 132px;
     }
     .about h2 {
       font-size: 2rem;
     }
-    .about li a {
-      font-size: 1.4rem;
+    .about ul {
+      gap: 6px;
     }
     .error h1 {
       font-size: 3.2rem;
@@ -299,23 +280,9 @@ img {
 }
 
 @media screen {
-  body.portfolio-page {
-    --background: #13162a;
-    --text: #d2d7fa;
-    --heading: #f5f5ff;
-    --muted: #b6bddd;
-    --accent: #a6afff;
-  }
   #portfolio {
-    --blue: #a6afff;
-    --amber: #ffcf8e;
     position: relative;
     isolation: isolate;
-    min-height: 100vh;
-    min-height: 100dvh;
-  }
-  #portfolio > .footer {
-    display: none;
   }
   #profile {
     position: relative;
@@ -331,7 +298,10 @@ img {
     min-height: 100%;
     scroll-snap-align: start;
   }
-  #identity {
+  .horizon {
+    display: flex;
+    align-items: center;
+    justify-content: center;
     position: relative;
     isolation: isolate;
     overflow: hidden;
@@ -347,7 +317,7 @@ img {
     border-radius: 50%;
     box-shadow: var(--stars);
   }
-  #identity::after {
+  .horizon::after {
     content: "";
     position: absolute;
     z-index: -1;
@@ -358,7 +328,7 @@ img {
     border-top: 1px solid #e0edff;
     background:
       repeating-radial-gradient(ellipse at 50% 100%, transparent 0 11px, #9eaeff30 12px, transparent 13px 23px),
-      linear-gradient(#4b639b, #192243 48px, #0b0d1b 80px);
+      linear-gradient(#4b639b, #192243 48px, var(--artwork) 80px);
     box-shadow: 0 -1px 5px #91c2ff, 0 -5px 22px #5f8aff85, 0 -25px 65px #596aff36;
   }
   #portfolio #explore, #portfolio #up {
@@ -369,28 +339,7 @@ img {
   #explore {
     position: absolute;
     bottom: calc(6px + env(safe-area-inset-bottom));
-    filter: drop-shadow(0 2px 4px #0b0d1b);
-  }
-  #portfolio .avatar img {
-    display: block;
-    margin: 0 auto;
-  }
-  #portfolio .about h1 {
-    margin-top: 28px;
-  }
-  #portfolio .about ul {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 12px;
-    margin: 26px 0 0;
-  }
-  #portfolio .about li a {
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    margin: 0;
+    filter: drop-shadow(0 2px 4px var(--artwork));
   }
   #portfolio button,
   #scene-controls input {
@@ -412,7 +361,7 @@ img {
     cursor: pointer;
   }
   #portfolio button:hover {
-    color: #f5f5ff;
+    color: var(--heading);
     background-color: #a6afff14;
   }
   #portfolio button[aria-pressed="true"] {
@@ -423,10 +372,6 @@ img {
   }
   #portfolio button[aria-pressed="true"] svg {
     filter: drop-shadow(0 0 6px #a6afff70);
-  }
-  #portfolio button:disabled {
-    opacity: 0.35;
-    cursor: default;
   }
   #portfolio button:focus-visible,
   #portfolio input:focus-visible,
@@ -444,9 +389,6 @@ img {
     stroke-linejoin: round;
     flex-shrink: 0;
   }
-  #portfolio svg[role="progressbar"] {
-    overflow: visible;
-  }
   #experiences,
   #transport,
   #scene-controls {
@@ -460,7 +402,7 @@ img {
     display: flex;
     flex-direction: column;
     overflow: clip;
-    background: #0b0d1b;
+    background: var(--artwork);
     font-family: Lato, sans-serif;
     --gutter: max(5%, env(safe-area-inset-left), env(safe-area-inset-right));
   }
@@ -548,8 +490,6 @@ img {
   #launch #experiences button:focus-visible { outline-offset: -4px; }
   .live #experiences :is(img, span) { display: none; }
   @media (max-width: 768px) {
-    #portfolio .avatar img { width: 132px; }
-    #portfolio .about ul { gap: 6px; }
     #launch #experiences span { max-width: 48vw; }
     #launch #experiences img {
       left: 76%;
@@ -573,7 +513,7 @@ img {
     height: 100dvh;
     min-height: 0;
     overflow: hidden;
-    background: radial-gradient(ellipse at 50% 52%, #202346 0%, #0b0d1b 73%);
+    background: radial-gradient(ellipse at 50% 52%, #202346 0%, var(--artwork) 73%);
   }
   #viewport,
   #viewport canvas {
@@ -624,7 +564,6 @@ img {
     flex-wrap: wrap;
     width: max-content;
     max-width: calc(100% - 24px - env(safe-area-inset-left) - env(safe-area-inset-right));
-    --editor-height: 54px;
   }
   #scene-controls:empty {
     display: none;
@@ -655,13 +594,13 @@ img {
     padding: 0;
     border: 0;
     background: transparent;
-    accent-color: #a6afff;
+    accent-color: var(--accent);
     cursor: pointer;
   }
   #scene-controls input[type="range"]::-webkit-slider-runnable-track {
     height: 3px;
     border-radius: 2px;
-    background: linear-gradient(to right, #a6afff var(--v, 50%), #41496b var(--v, 50%));
+    background: linear-gradient(to right, var(--accent) var(--v, 50%), #41496b var(--v, 50%));
   }
   #scene-controls input[type="range"]::-webkit-slider-thumb {
     appearance: none;
@@ -681,7 +620,7 @@ img {
   #scene-controls input[type="range"]::-moz-range-progress {
     height: 3px;
     border-radius: 2px;
-    background: #a6afff;
+    background: var(--accent);
   }
   #scene-controls input[type="range"]::-moz-range-thumb {
     width: 13px;
@@ -689,12 +628,6 @@ img {
     border: 0;
     border-radius: 50%;
     background: #e5e8ff;
-  }
-  #scene-controls .rule {
-    height: 22px;
-    width: 1px;
-    margin: 0 6px;
-    background: #41496b;
   }
   @media (max-width: 540px) {
     .live #experiences {
@@ -709,16 +642,9 @@ img {
     }
     #scene-controls {
       bottom: max(14px, env(safe-area-inset-bottom));
-      --editor-height: 102px;
     }
     #scene-controls.gnc {
       width: 294px;
-    }
-    #scene-controls.gnc .rule,
-    #scene-controls .break {
-      height: 0;
-      width: 100%;
-      margin: 0;
     }
     #scene-controls label {
       margin: 0 6px;
@@ -729,16 +655,16 @@ img {
     }
   }
   @media (max-height: 480px) and (orientation: landscape) {
-    #identity {
+    .horizon {
       padding: 12px 0 calc(68px + env(safe-area-inset-bottom));
     }
-    #portfolio .avatar img {
+    .avatar img {
       width: 80px;
     }
-    #portfolio .about h1 {
+    .about h1 {
       margin-top: 12px;
     }
-    #portfolio .about ul {
+    .about ul {
       margin: 12px 0;
     }
   }

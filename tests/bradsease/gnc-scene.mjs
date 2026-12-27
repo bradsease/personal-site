@@ -331,7 +331,7 @@ test('mouse orbit works while paused without changing dynamics, commands, slider
   f.canvas.fire('pointermove', { pointerId: 7, clientX: 220, clientY: 150 });
   f.module.draw();
   assert.notDeepEqual(f.camera.position.toArray(), cameraBefore);
-  assert.ok(f.module.snapshot().view.yaw > Math.PI, 'rightward drag decreases azimuth, matching simulation');
+  assert.ok(f.module.snapshot().view.yaw > Math.PI, 'rightward drag decreases azimuth');
   assert.ok(f.module.snapshot().view.pitch > 0, 'downward drag increases latitude');
   assert.deepEqual(physics(f.module.snapshot()), physics(before));
   assert.equal(f.module.update(1), false);
