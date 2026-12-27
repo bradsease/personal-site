@@ -6,12 +6,11 @@ Edit the HTML files in `index/public` directly.
 Edit `index/public/css/site.css` to change the appearance.
 There is no build step, package manager, or JavaScript.
 
-The existing Docker setup serves this folder through Nginx.
-The server settings and the other sites have not changed.
+The web server serves this folder. Server and deployment settings are maintained separately.
 
 For a local preview, serve `index/public` with any static web server.
 For example, use Python's built-in HTTP server from that folder.
-This preview server does not reproduce Nginx's custom 404 response.
+This preview server may not reproduce the production custom 404 response.
 
 Site files use paths that start with `/`.
 Canonical links still identify `https://www.bradsease.com`.
@@ -30,7 +29,7 @@ The other two sites are unchanged.
 ## Files to keep
 
 - `index.html`: The home page.
-- `404.html`: The error page. Nginx returns it for an unknown path.
+- `404.html`: The error page used for an unknown path.
 - `sitemap.xml`: Lists only the home page.
 - `.well-known/keybase.txt`: The existing verification file. Do not change its text.
 - `images/`: The photograph and existing favicon files.
