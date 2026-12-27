@@ -14,8 +14,8 @@ const views = {
   },
   geo: {
     name: 'GEO', title: 'GEO', unit: orbits.goes16.radius, rate: 1600, yaw: -1, pitch: 32,
-    text: 'One orbit takes one turn of Earth. In this Earth-fixed view, GOES East and West hold their longitudes while a relay moves north and south.',
-    labels: { goes17: 136, goes16: 76, tdrss: 20 },
+    text: 'One orbit takes one turn of Earth. In this Earth-fixed view, GOES East and West hold their longitudes while TDRS-13 moves north and south.',
+    labels: { goes17: 136, goes16: 76, tdrs13: -26 },
   },
   moon: {
     name: 'Moon', title: 'Moon', unit: moon.radius, rate: 130, yaw: -90, pitch: 11,
@@ -30,7 +30,7 @@ const views = {
 };
 const colors = {
   ice: '#76efff', terra: '#c0adff', aqua: '#84beff', aura: '#ff9fb9', jpss: '#8ef6c7',
-  goes16: '#b0c9ff', goes17: '#b0c9ff', tdrss: '#8ef6c7', lro: '#8ddfff',
+  goes16: '#b0c9ff', goes17: '#b0c9ff', tdrs13: '#8ef6c7', lro: '#8ddfff',
   webb: '#b6acff', roman: '#77e9e5',
 };
 
@@ -140,7 +140,7 @@ export function mount(ctx) {
     if (mission) {
       const orbit = orbits[key];
       const metrics = orbit
-        ? `<div class="metrics">${Math.round(orbit.altitude).toLocaleString('en-US')} km altitude <i></i> ${orbit.inclination}° inclination</div>`
+        ? `<div class="metrics">${Math.round(orbit.altitude).toLocaleString('en-US')} km ${orbit.samples ? 'mean altitude' : 'altitude'} <i></i> ${orbit.inclination}° inclination</div>`
         : '<div class="metrics distance"></div>';
       content.innerHTML = `<div class="eyebrow">${mission.orbit} <i></i> ${mission.year}</div>
         <h1>${mission.name}</h1><h2>${mission.title}</h2><p>${mission.text}</p>${metrics}`;

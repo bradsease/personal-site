@@ -19,12 +19,12 @@ are enlarged for legibility. Lines show the orbit planes and moving dots show
 the vehicles. A dashed equator marks the reference plane in the LEO
 and lunar views. The views run at different accelerated rates.
 
-The model uses nominal circular orbits and Keplerian periods. Inclination is
+LEO, GOES and LRO use nominal circular orbits and Keplerian periods. Inclination is
 measured from the body's equator. The Earth radius is 6,378.137 km and the
 lunar radius is 1,737.4 km. The examples represent different mission phases.
 They omit precession, altitude decay, eccentricity and station keeping. Initial
 angles and lighting are illustrative. The years in the captions are launch
-dates, including the range of TDRS launches.
+dates.
 
 | Mission | Altitude | Inclination | Reference |
 | --- | ---: | ---: | --- |
@@ -34,7 +34,7 @@ dates, including the range of TDRS launches.
 | JPSS-1 | 824 km | 98.7° | [NASA CLIMCAPS user guide](https://docserver.gesdisc.eosdis.nasa.gov/public/project/Sounder/CLIMCAPS_V2_L2_README.pdf#page=8) |
 | ICESat-2 | 496 km | 92° | [NASA ICESat-2 technical description](https://icesat-2.gsfc.nasa.gov/sites/default/files/page_files/ICESat2_ATL22_ATBD_r002.pdf#page=17) |
 | GOES-16 and GOES-17 | 35,786 km | 0° | [NOAA operational longitudes](https://www.nesdis.noaa.gov/news/geostationary-operational-environmental-satellite-goes-east-and-west-visualization) |
-| TDRSS example | 35,786 km | 7° | [NASA relay inclination range](https://ntrs.nasa.gov/api/citations/20160007352/downloads/20160007352.pdf#page=18) |
+| TDRS-13 | 35,786 km mean | 3.53° | [CelesTrak GP elements](https://celestrak.org/NORAD/elements/gp.php?CATNR=42915&FORMAT=CSV) |
 | LRO | 50 km | 90° | [NASA original mapping orbit](https://science.nasa.gov/svs/lro-ground-track/) |
 
 The original [A-Train design](https://assets.science.nasa.gov/content/dam/science/missions/a-train/publications/A-TrainFactSheet.pdf#page=3)
@@ -42,9 +42,15 @@ places Aura about 15 minutes behind Aqua with eight minutes of local time
 separation. Terra's 10:30 descending crossing sets its node relative to
 Aqua's 13:30 ascending crossing. The Earth-fixed GEO view shows the historical
 GOES East and West slots at 75.2° W and 137° W. The two GOES spacecraft share
-one equatorial ring. TDRSS is represented by one inclined relay. The GEO
-lines show instantaneous orbital planes, while the dots move relative to
-the rotating Earth.
+one equatorial ring.
+
+TDRS-13 (NORAD 42915) represents the Tracking and Data Relay Satellite System.
+Its [archived track](tdrs13.js) uses the TDRS-13 samples from commit `a839970`,
+which also contains the source elements and SGP4 generator. The atlas replays
+one sidereal day starting at 00:00 UTC on December 27, 2026. Positions are
+interpolated between samples in an inertial frame aligned with Greenwich at
+the start. The GEO view applies Earth's rotation to all three paths. The
+caption reports mean altitude and the catalog inclination for this snapshot.
 
 ## Sun–Earth L2
 

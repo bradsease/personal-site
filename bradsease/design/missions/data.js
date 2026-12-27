@@ -1,4 +1,4 @@
-// Years are launch dates, including the range of TDRS launches.
+// Years are launch dates.
 export const missions = {
   webb: {
     name: 'JWST', title: 'James Webb Space Telescope', year: '2021', orbit: 'Sun–Earth L2',
@@ -10,9 +10,9 @@ export const missions = {
     text: 'Roman surveys huge stretches of sky in infrared light. Its wide field of view lets astronomers map galaxies and look for planets around distant stars.',
     url: 'https://science.nasa.gov/mission/roman-space-telescope/',
   },
-  tdrss: {
-    name: 'TDRSS', title: 'Tracking and Data Relay Satellite System', year: '1983–2017', orbit: 'Geosynchronous',
-    text: 'These satellites relay data between orbiters and the ground. One representative relay is shown.',
+  tdrs13: {
+    name: 'TDRS-13', title: 'Tracking and Data Relay Satellite 13', year: '2017', orbit: 'Geosynchronous',
+    text: 'TDRS-13 represents NASA’s relay constellation. From above the Atlantic, it connects orbiting spacecraft with ground stations.',
     url: 'https://www.nasa.gov/missions/tdrs/tracking-and-data-relay-satellite-tdrs-generations-of-spacecraft/',
   },
   goes16: {

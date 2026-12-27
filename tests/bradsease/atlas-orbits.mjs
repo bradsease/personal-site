@@ -15,7 +15,7 @@ test('nominal orbits recover altitude and signed inclination from 3D points', ()
   const expected = {
     aqua: [705,98.2], aura: [705,98.2], terra: [705,98.2],
     jpss: [824,98.7], ice: [496,92], goes16: [35786,0], goes17: [35786,0],
-    tdrss: [35786,7], lro: [50,90],
+    lro: [50,90],
   };
   for (const [id,[height,tilt]] of Object.entries(expected)) {
     const orbit = orbits[id];
@@ -39,7 +39,7 @@ test('A-Train spacing and local crossing times retain their relative geometry', 
   close((terra.node-180-aqua.node)/15, -3);
 });
 
-test('GOES slots remain fixed for a sidereal day, while TDRS varies in latitude', () => {
+test('GOES slots remain fixed for a sidereal day', () => {
   for (const [id, longitude] of [['goes16',-75.2],['goes17',-137]]) {
     for (let i=0; i<=24; i++) {
       const [x,y,z] = position(orbits[id],i*earth.rotation/24);
@@ -49,9 +49,29 @@ test('GOES slots remain fixed for a sidereal day, while TDRS varies in latitude'
       close(z, 0);
     }
   }
-  close(orbits.tdrss.period, earth.rotation);
-  assert.ok(trajectory('tdrss').some(p => p[2] > 5000));
-  assert.ok(trajectory('tdrss').some(p => p[2] < -5000));
+});
+
+test('TDRS-13 alone represents the relay constellation over the Atlantic', () => {
+  assert.deepEqual(Object.keys(missions).filter(id => id.startsWith('tdrs')), ['tdrs13']);
+  assert.equal(missions.tdrs13.name, 'TDRS-13');
+  const orbit = orbits.tdrs13;
+  const path = trajectory('tdrs13');
+  assert.equal(path.length, 361);
+  const latitudes = [];
+  let altitude = 0;
+  for (let i = 0; i < 360; i++) {
+    const t = earth.rotation * i / 360;
+    const [x,y,z] = position(orbit,t);
+    [x,y,z].forEach((value,j) => close(value, path[i][j]));
+    const longitude = (Math.atan2(y,x) / rad - i + 540) % 360 - 180;
+    close(longitude, -11.5, .2);
+    latitudes.push(Math.atan2(z, Math.hypot(x,y)) / rad);
+    altitude += Math.hypot(x,y,z) - earth.radius;
+  }
+  close(altitude / 360, orbit.altitude, .5);
+  close(Math.max(...latitudes), 3.53, .05);
+  close(Math.min(...latitudes), -3.53, .05);
+  assert.deepEqual(position(orbit, earth.rotation), path[0]);
 });
 
 test('daily forecasts are synchronized, spatial, continuous and never artificially closed', () => {

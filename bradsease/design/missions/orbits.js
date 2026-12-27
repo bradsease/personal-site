@@ -1,3 +1,4 @@
+import { samples as tdrs13 } from './tdrs13.js';
 import * as forecast from './forecast.js';
 
 export const earth = { radius: 6378.137, mu: 398600.4418, rotation: 86164.09 };
@@ -24,13 +25,17 @@ export const orbits = {
   ice: circle(earth, 496, 92, -165, 25),
   goes16: circle(earth, geoAltitude, 0, -75.2, 0),
   goes17: circle(earth, geoAltitude, 0, -137, 0),
-  tdrss: circle(earth, geoAltitude, 7, -130, 89),
+  tdrs13: { samples: tdrs13, altitude: 35786, inclination: 3.53 },
   lro: circle(moon, 50, 90, -48, 65),
 };
 
 // Standard right-handed equatorial axes, in km. Phase increases in the
 // orbital plane, so inclinations over 90° yield retrograde ground motion.
 export function position(orbit, seconds) {
+  if (orbit.samples) {
+    const fraction = (seconds % earth.rotation) / earth.rotation;
+    return interpolate(orbit.samples, fraction * (orbit.samples.length - 1));
+  }
   const { radius, node, inclination, phase, period } = orbit;
   const u = phase * rad + seconds * tau / period;
   const a = radius * Math.cos(u);
@@ -44,13 +49,17 @@ export function position(orbit, seconds) {
 export const days = forecast.earth.length - 1;
 export const epoch = Date.parse(forecast.start);
 export function atDay(id, day) {
-  const values = forecast[id];
-  const i = Math.min(Math.floor(day), days - 1);
-  return values[i].map((value, j) => value + (day - i) * (values[i + 1][j] - value));
+  return interpolate(forecast[id], day);
+}
+
+function interpolate(values, index) {
+  const i = Math.min(Math.floor(index), values.length - 2);
+  return values[i].map((value, j) => value + (index - i) * (values[i + 1][j] - value));
 }
 
 export function trajectory(id) {
   const orbit = orbits[id];
   if (!orbit) return forecast[id];
+  if (orbit.samples) return orbit.samples;
   return Array.from({ length: 361 }, (_, i) => position(orbit, orbit.period * i / 360));
 }
