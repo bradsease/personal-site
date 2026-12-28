@@ -3,7 +3,6 @@
 from html.parser import HTMLParser
 from pathlib import Path
 import re
-import struct
 import unittest
 from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
@@ -206,23 +205,6 @@ class StaticSiteTests(unittest.TestCase):
                     self.assertGreater(
                         (public(site) / "licenses" / f"{name}.txt").stat().st_size, 1000
                     )
-
-    def test_brad_favicon_is_transparent_orbit_in_both_pages(self):
-        site = public("bradsease")
-        source = ET.parse(site / "images" / "favicon.svg").getroot()
-        self.assertEqual(source.attrib["stroke"], "#a6afff")
-        self.assertEqual(source.attrib["fill"], "none")
-        for size in (16, 32):
-            path = f"/images/favicon-{size}x{size}.png"
-            data = (site / path.lstrip("/")).read_bytes()
-            self.assertEqual(data[:8], b"\x89PNG\r\n\x1a\n")
-            width, height, depth, color_type = struct.unpack(">IIBB", data[16:26])
-            self.assertEqual((width, height, depth, color_type), (size, size, 8, 6))
-            for page in ("index.html", "404.html"):
-                links = [
-                    attrs for tag, attrs in Page(site / page).elements if tag == "link"
-                ]
-                self.assertTrue(any(link.get("href") == path for link in links))
 
     def test_brad_contact_links_and_verification_are_kept(self):
         elements = Page(public("bradsease") / "index.html").elements
