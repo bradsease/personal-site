@@ -133,6 +133,22 @@ and renderer/resource helpers. The library is loaded only on first entry to a 3D
 experience. Direct 3D switches reuse one renderer/canvas; returning home or opening
 Astrometry disposes it and releases the WebGL context. Pixel ratio is capped at 2.
 
+### Rendering performance
+
+Control and Missions keep the canvas hit area and camera projection at viewport
+size. They use CSS padding to exclude empty margins from the WebGL drawing
+buffer at the existing pixel ratio. Missions bounds all trajectories, including
+the moving Earth in the L2 view. Control bounds the beam and spacecraft after
+caching its distant scenery. Check that dragging in the margins works and the
+focus outline still surrounds the viewport.
+
+For before-and-after measurements, use the same browser, GPU, display refresh
+rate, CSS dimensions and pixel ratio. Let the scene and textures load, then
+record the browser's frame timeline for at least five seconds during playback.
+Measure Control with a stationary camera and again while orbiting. Measure LEO,
+GEO, Moon and L2 separately. Repeat on a high-density phone layout. Record
+frame intervals as well as FPS, since the display can cap the frame rate.
+
 ### Reproducible integration checks
 
 Use the [local preview](#local-preview) for these browser checks. Compare the
@@ -157,7 +173,8 @@ visible. Also check 667 × 310 in landscape and the return from a scene with Esc
    Reload clears the snapshots. One Back should still exit the scene.
 3. In Control, save `window.saved3D = document.querySelector('#viewport canvas:not([hidden])')`
    in DevTools. Switch Control ↔ Missions ten times. The visible canvas must remain
-   `saved3D`, only the current controls remain, and no extra canvases accumulate.
+   `saved3D`. Control may also have one noninteractive, aria-hidden background
+   canvas. It must disappear on exit. Only the current controls should remain.
    Return home: `saved3D.isConnected` must be false. Re-enter 3D: its canvas must
    be new. Repeat this cycle and check for stable renderer resource use.
 4. With Network throttled, rapidly choose Control → Missions → Astrometry, then Home

@@ -389,6 +389,7 @@ test('dispose and abort remove controls/listeners and release geometry/materials
   const f = fixture();
   const resources = new Set();
   f.scene.traverse((object) => {
+    if (object.isInstancedMesh) resources.add(object);
     if (object.geometry) resources.add(object.geometry);
     if (object.material) resources.add(object.material);
   });

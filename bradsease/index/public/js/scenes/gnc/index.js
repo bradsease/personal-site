@@ -1,6 +1,6 @@
 import { svg, button, updateRangeFill } from '../../shared/controls.js';
 import { bindCanvas } from '../../shared/canvas.js';
-import { THREE, disposeTree } from '../../shared/three.js';
+import { THREE, disposeTree, setRenderArea } from '../../shared/three.js';
 import {
   TARGETS,
   createModel,
@@ -30,6 +30,9 @@ const icons = {
 
 const turn = Math.PI * 2;
 const hardwareScale = 1.16;
+const beamStart = 1.085 * hardwareScale;
+const beamLength = 3.5;
+const beamRadius = 0.065;
 const earthDistanceScale = 16;
 const material = (color, extra = {}) =>
   new THREE.MeshPhongMaterial({
@@ -109,35 +112,35 @@ function createSpacecraft(scene) {
   box([1.15, 0.17, 1.01], [0, -0.18, 0], goldMaterial);
   box([0.4, 0.3, 0.45], [-0.22, 0.75, -0.05], metalMaterial);
   box([0.43, 0.49, 0.035], [-0.24, 0.25, 0.49], metalMaterial);
-  for (let i = 0; i < 7; i++)
-    box(
-      [0.31, 0.018, 0.02],
-      [-0.24, 0.43 - i * 0.055, 0.517],
-      darkMaterial,
-      false,
+  // Identical fittings share geometry and a draw call. The body scale below
+  // applies to the instance translations as well as the surfaces.
+  function fittings(geometry, mat, positions) {
+    const mesh = new THREE.InstancedMesh(geometry, mat, positions.length);
+    const transform = new THREE.Matrix4();
+    positions.forEach((position, i) =>
+      mesh.setMatrixAt(i, transform.makeTranslation(...position)),
     );
-  const foilMaterial = material(0xf0cda0);
-  for (let i = 0; i < 10; i++)
-    box(
-      [0.018, 0.15, 0.014],
-      [-0.53 + i * 0.118, -0.18, 0.515],
-      foilMaterial,
-      false,
-    );
+    vehicle.add(mesh);
+  }
+  fittings(
+    new THREE.BoxGeometry(0.31, 0.018, 0.02),
+    darkMaterial,
+    Array.from({ length: 7 }, (_, i) => [-0.24, 0.43 - i * 0.055, 0.517]),
+  );
+  fittings(
+    new THREE.BoxGeometry(0.018, 0.15, 0.014),
+    material(0xf0cda0),
+    Array.from({ length: 10 }, (_, i) => [-0.53 + i * 0.118, -0.18, 0.515]),
+  );
+  const ribs = [],
+    bolts = [];
   for (const side of [-1, 1]) {
     box([0.018, 0.71, 0.6], [side * 0.584, 0.15, 0], metalMaterial, false);
-    for (let i = 0; i < 9; i++)
-      box(
-        [0.02, 0.025, 0.52],
-        [side * 0.598, -0.09 + i * 0.065, 0],
-        darkMaterial,
-        false,
-      );
+    for (let i = 0; i < 9; i++) ribs.push([side * 0.598, -0.09 + i * 0.065, 0]);
+    for (const y of [-0.47, 0.46]) bolts.push([side * 0.43, y, 0.483]);
   }
-  const boltGeometry = new THREE.SphereGeometry(0.026, 8, 6);
-  for (const x of [-0.43, 0.43])
-    for (const y of [-0.47, 0.46])
-      part(boltGeometry, darkMaterial, [x, y, 0.483], false);
+  fittings(new THREE.BoxGeometry(0.02, 0.025, 0.52), darkMaterial, ribs);
+  fittings(new THREE.SphereGeometry(0.026, 8, 6), darkMaterial, bolts);
   const bodyHardware = [...vehicle.children];
   const wingGridPoints = [];
   for (const side of [-1, 1]) {
@@ -210,6 +213,32 @@ function createSpacecraft(scene) {
   return vehicle;
 }
 
+// Exclude primitives beyond the horizon for the entire camera orbit. Only
+// resize changes the orbit radius. Keep vertex buffers and index storage
+// stable, including during dragging and when the toolbar reflows.
+function horizonFilter(geometry, stride) {
+  const positions = geometry.attributes.position;
+  const source =
+    geometry.index?.array ??
+    Uint32Array.from({ length: positions.count }, (_, i) => i);
+  const index = new THREE.BufferAttribute(source.slice(), 1);
+  geometry.setIndex(index);
+  const point = new THREE.Vector3();
+  return (eye, threshold) => {
+    let count = 0;
+    for (let i = 0; i < source.length; i += stride) {
+      for (let j = 0; j < stride; j++) {
+        point.fromBufferAttribute(positions, source[i + j]);
+        if (point.dot(eye) < threshold) continue;
+        for (let k = 0; k < stride; k++) index.array[count++] = source[i + k];
+        break;
+      }
+    }
+    geometry.setDrawRange(0, count);
+    index.needsUpdate = true;
+  };
+}
+
 function createEarth(scene) {
   const earth = new THREE.Group();
   earth.name = 'gnc-earth';
@@ -263,12 +292,8 @@ function createEarth(scene) {
         ),
     );
   }
-  earth.add(
-    new THREE.LineSegments(
-      new THREE.BufferGeometry().setFromPoints(gridPoints),
-      earthGrid,
-    ),
-  );
+  const gridGeometry = new THREE.BufferGeometry().setFromPoints(gridPoints);
+  earth.add(new THREE.LineSegments(gridGeometry, earthGrid));
   const atmosphere = new THREE.ShaderMaterial({
     uniforms: {
       color: { value: new THREE.Color(C.focus) },
@@ -293,7 +318,29 @@ function createEarth(scene) {
   halo.scale.setScalar(1.022);
   earth.add(halo);
 
-  return earth;
+  const surface = horizonFilter(earthGeometry, 3);
+  const grid = horizonFilter(gridGeometry, 2);
+  let lastDistance;
+  function placeEarth(distance) {
+    if (distance === lastDistance) return;
+    lastDistance = distance;
+    // Homothety about the original camera preserves the limb exactly.
+    earth.position.z = distance * (1 - earthDistanceScale);
+    const eye = earth.position
+      .clone()
+      .multiplyScalar(-1 / earthDistanceScale)
+      .applyQuaternion(earth.quaternion.clone().invert());
+    // At tangency eye · normal = radius. Expand by the camera's full
+    // travel from the origin, plus 0.06 radians for the elevated grid
+    // and the angular span of a surface triangle. The halo shares the
+    // surface index and its larger radius has a smaller visible cap.
+    const threshold =
+      earthRadius *
+      (earthRadius - distance / earthDistanceScale - 0.06 * eye.length());
+    surface(eye, threshold);
+    grid(eye, threshold);
+  }
+  return { earth, placeEarth };
 }
 
 function addStars(scene) {
@@ -331,6 +378,7 @@ function addStars(scene) {
   );
   starField.name = 'gnc-stars';
   scene.add(starField);
+  return starField;
 }
 
 function createGuides(scene, camera, model, indicatorDistance) {
@@ -348,7 +396,7 @@ function createGuides(scene, camera, model, indicatorDistance) {
   const beam = line(scene, lineMaterial(C.focus, 0.9), [forward, [0, 0, 4.6]]);
   beam.name = 'gnc-beam';
   const beamGlow = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.065, 0.015, 1, 12, 1, true),
+    new THREE.CylinderGeometry(beamRadius, 0.015, 1, 12, 1, true),
     new THREE.ShaderMaterial({
       vertexShader:
         'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
@@ -427,7 +475,7 @@ function createGuides(scene, camera, model, indicatorDistance) {
 
   const up = new THREE.Vector3(0, 1, 0);
   const direction = new THREE.Vector3();
-  beamGlow.scale.set(1, 3.5, 1);
+  beamGlow.scale.set(1, beamLength, 1);
   const { position, lineDistance } = command.geometry.attributes;
   let renderedTarget = -1,
     renderedDistance = NaN;
@@ -454,14 +502,16 @@ function createGuides(scene, camera, model, indicatorDistance) {
       aim(indicatorDistance());
     // The physical boresight and command are both world-space geometry and
     // pass through exactly the same PerspectiveCamera and depth buffer.
-    const origin = rotate(model.attitude, [0, 0, 1.085 * hardwareScale]);
     direction.fromArray(rotate(model.attitude, forward));
     const points = beam.geometry.attributes.position;
-    points.setXYZ(0, ...origin);
-    beamGlow.position.fromArray(origin).addScaledVector(direction, 1.75);
+    beamGlow.position
+      .copy(direction)
+      .multiplyScalar(beamStart + beamLength / 2);
     beamGlow.quaternion.setFromUnitVectors(up, direction);
-    const end = direction.multiplyScalar(3.5);
-    points.setXYZ(1, origin[0] + end.x, origin[1] + end.y, origin[2] + end.z);
+    const { x, y, z } = direction;
+    const end = beamStart + beamLength;
+    points.setXYZ(0, x * beamStart, y * beamStart, z * beamStart);
+    points.setXYZ(1, x * end, y * end, z * end);
     points.needsUpdate = true;
     beam.geometry.computeBoundingSphere();
     reticle.quaternion.copy(camera.quaternion);
@@ -619,8 +669,24 @@ export function mount({
   let drag = null,
     lastTap = null;
   const vehicle = createSpacecraft(scene);
-  const earth = createEarth(scene);
-  addStars(scene);
+  const { earth, placeEarth } = createEarth(scene);
+  const stars = addStars(scene);
+  // Keep a single full-resolution copy of the distant scenery while the
+  // camera is still. During orbit render everything directly in one pass.
+  const background = document.createElement('canvas');
+  const context = background.getContext('2d');
+  if (context && canvas.parentNode) {
+    background.setAttribute('aria-hidden', 'true');
+    background.style.cssText = 'pointer-events:none;z-index:-1';
+    background.hidden = true;
+    canvas.parentNode.append(background);
+    earth.traverse((object) => object.layers.set(1));
+    stars.layers.set(1);
+    scene.children.forEach((object) => {
+      if (object.isLight) object.layers.enable(1);
+    });
+    camera.layers.enable(1);
+  }
   const updateGuides = createGuides(scene, camera, model, indicatorDistance);
   const binding = bindCanvas(
     canvas,
@@ -824,14 +890,7 @@ export function mount({
           Math.hypot(3.31, 3.31 / (tangent * verticalRoom)),
         );
     }
-    // Homothety about the original camera preserves the original limb exactly,
-    // but moves the entire Earth beyond every camera/spacecraft sight line.
-    // It stays world-fixed while orbiting, giving the distant globe real parallax.
-    earth.position.set(
-      14 * earthDistanceScale,
-      -65 * earthDistanceScale,
-      cameraDistance * (1 - earthDistanceScale),
-    );
+    placeEarth(cameraDistance);
     camera.setViewOffset(width, height, 0, height * offset, width, height);
     camera.updateProjectionMatrix();
     applyCamera();
@@ -863,10 +922,42 @@ export function mount({
     }
     return Math.max(0, distance);
   }
+  function updateBackground() {
+    if (!background.parentNode) return;
+    if (viewChanged && !background.hidden) {
+      background.hidden = true;
+      canvas.style.padding = '';
+      renderer.setSize(width, height, false);
+      camera.layers.enable(1);
+    } else if (!viewChanged && !drag && background.hidden) {
+      camera.layers.set(1);
+      renderer.render(scene, camera);
+      background.width = canvas.width;
+      background.height = canvas.height;
+      context.drawImage(canvas, 0, 0);
+      background.hidden = false;
+      camera.layers.set(0);
+      // Enclose the entire 3D beam, even when it swings toward the camera.
+      const radius = beamStart + beamLength + beamRadius;
+      const projection = camera.projectionMatrix.elements;
+      const extent =
+        (height * projection[5] * radius) /
+        (2 * Math.sqrt(cameraDistance ** 2 - radius ** 2));
+      setRenderArea(
+        renderer,
+        width,
+        height,
+        width / 2,
+        (height * (1 + projection[9])) / 2,
+        extent + 2,
+      );
+    }
+  }
   function draw() {
     if (binding.signal.aborted) return;
     vehicle.quaternion.fromArray(model.attitude);
     updateGuides(viewChanged);
+    updateBackground();
     viewChanged = false;
     renderer.render(scene, camera);
   }
@@ -874,6 +965,8 @@ export function mount({
     if (binding.signal.aborted) return;
     controlsObserver?.disconnect();
     cancelGesture();
+    background.remove();
+    canvas.style.padding = '';
     binding.restore();
     disposeTree(scene);
     controls.replaceChildren();

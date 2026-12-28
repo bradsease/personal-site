@@ -214,8 +214,7 @@ function resize() {
   const { scene, canvas, renderer } = selection;
   const { width, height, pixelRatio } = viewportSize(viewport);
   if (webgl) {
-    webgl.setPixelRatio(pixelRatio);
-    webgl.setSize(width, height, false);
+    webgl.setDrawingBufferSize(width, height, pixelRatio);
   } else {
     canvas.width = Math.round(width * pixelRatio);
     canvas.height = Math.round(height * pixelRatio);

@@ -72,6 +72,9 @@ and retain texture credits.
 
 - Fill the viewport. Move the gallery icons beside Home at upper left and mark
   the active scene. Place Play/Pause at upper right and controls at bottom center.
+- Preserve the full canvas interaction area, pixel density and antialiasing
+  when skipping empty margins or reusing a stationary background. Check the
+  edges of the instrument beam, orbit paths and markers after rotation and resize.
 - Focus the canvas on entry. Support dragging with a mouse or one finger
   and arrow keys when the canvas has focus.
   Pause freezes time while controls remain usable. Hidden time never advances

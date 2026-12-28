@@ -88,6 +88,13 @@ without entering Earth or hiding the spacecraft behind it. Resizing reframes
 this background against the default view, never against the user's azimuth.
 The seeded star field surrounds the entire scene.
 
+The surface, atmosphere and grid retain their original detail. Resize limits
+their index buffers to the region that could be visible from any point on the
+camera orbit. When the camera stays still, a noninteractive canvas holds one
+full-resolution rendering of the globe and stars. Orbit and resize immediately
+restore direct 3D rendering until the camera settles. The spacecraft, guides
+and instrument beam always share a live depth buffer.
+
 Reticle and dial always face the current camera. If rotation would put a command
 reticle outside the safe frame, its display distance shortens along the same
 unchanged world-space command ray. This is a display adjustment only; the
@@ -106,7 +113,7 @@ exit. Draw, playback and dragging never query DOM layout.
 From the repository root:
 
 ```sh
-node --test tests/bradsease/gnc*.mjs
+node --test tests/bradsease/gnc*.mjs tests/bradsease/three-rendering.mjs
 ```
 
 Tests cover three-axis and roll-only capture, shortest quaternion rotation,
