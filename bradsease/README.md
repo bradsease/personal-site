@@ -63,6 +63,10 @@ Font Awesome CSS or JavaScript.
   unchanged. Brand icons (`github`, `linkedin`) are used only to link to Brad's
   profiles on those services.
   Licence: `index/public/licenses/fontawesome.txt`.
+- Favicon: Lucide's orbit icon, by Lucide Icons and Contributors, under the ISC
+  licence. Source: https://github.com/lucide-icons/lucide/blob/main/icons/orbit.svg.
+  Changes: colored periwinkle and rendered as transparent 16 and 32 px PNGs.
+  Licence: `index/public/licenses/lucide.txt`.
 - Layout: Adapted from Hugo Coder, copyright 2018 Luiz F. A. de Prá.
   Licence: `index/public/licenses/hugo-coder.txt`.
 

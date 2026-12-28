@@ -22,6 +22,9 @@ glows in artwork. Pair color with shape or contrast to signal state.
 Use Lato Bold for headings, system sans-serif for gallery descriptions and
 Merriweather Light for prose.
 
+Use the Lucide orbit icon in periwinkle (`#a6afff`) on a transparent
+background for the favicon.
+
 ## Profile and gallery
 
 Center a circular portrait, **Brad Sease, PhD**, **Aerospace Engineer** and five
