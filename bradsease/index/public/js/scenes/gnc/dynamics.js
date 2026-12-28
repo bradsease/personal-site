@@ -57,15 +57,9 @@ export function pointingAttitude(direction, reference) {
   if (length(x) < 0.5)
     x = normalize(cross(Math.abs(z[1]) < 0.9 ? [0, 1, 0] : [1, 0, 0], z));
   const y = cross(z, x);
-  const m00 = x[0],
-    m01 = y[0],
-    m02 = z[0],
-    m10 = x[1],
-    m11 = y[1],
-    m12 = z[1],
-    m20 = x[2],
-    m21 = y[2],
-    m22 = z[2];
+  const [m00, m10, m20] = x;
+  const [m01, m11, m21] = y;
+  const [m02, m12, m22] = z;
   const trace = m00 + m11 + m22;
   let q, s;
   if (trace > 0) {
@@ -127,8 +121,8 @@ export const TARGETS = Object.freeze(
 
 const finiteArray = (value, size) =>
   Array.isArray(value) && value.length === size && value.every(Number.isFinite);
-const setting = (value, fallback) =>
-  Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : fallback;
+const bounded = (value, maximum, fallback = 0) =>
+  Number.isFinite(value) ? Math.min(maximum, Math.max(0, value)) : fallback;
 export function createModel(saved = {}) {
   const validQ = finiteArray(saved.attitude, 4) && length(saved.attitude) > 0.1;
   const model = {
@@ -143,25 +137,17 @@ export function createModel(saved = {}) {
       ? limit([...saved.omega], LIMITS.rate)
       : [-0.11, 0.07, -0.1],
     target:
-      Number.isInteger(saved.target) &&
-      saved.target >= 0 &&
-      saved.target < TARGETS.length
+      Number.isInteger(saved.target) && TARGETS[saved.target]
         ? saved.target
         : 0,
-    gain: setting(saved.gain, 45),
-    damping: setting(saved.damping, 55),
-    yEffectiveness: setting(saved.yEffectiveness, 100),
-    time: Number.isFinite(saved.time) && saved.time >= 0 ? saved.time : 0,
-    dwell: Number.isFinite(saved.dwell)
-      ? Math.max(0, Math.min(saved.dwell, LIMITS.dwell))
-      : 0,
+    gain: bounded(saved.gain, 100, 45),
+    damping: bounded(saved.damping, 100, 55),
+    yEffectiveness: bounded(saved.yEffectiveness, 100, 100),
+    time: bounded(saved.time, Infinity),
+    dwell: bounded(saved.dwell, LIMITS.dwell),
     locked: false,
-    accumulator: Number.isFinite(saved.accumulator)
-      ? Math.max(0, Math.min(saved.accumulator, STEP))
-      : 0,
-    targetElapsed: Number.isFinite(saved.targetElapsed)
-      ? Math.max(0, Math.min(saved.targetElapsed, 6))
-      : 0,
+    accumulator: bounded(saved.accumulator, STEP),
+    targetElapsed: bounded(saved.targetElapsed, 6),
   };
   model.locked =
     model.dwell >= LIMITS.dwell &&
@@ -179,6 +165,11 @@ export function selectTarget(model, index) {
   model.locked = false;
 }
 
+function relativeRate(model, desiredWorldRate) {
+  const desired = rotate(conjugate(model.attitude), desiredWorldRate);
+  return model.omega.map((value, i) => value - desired[i]);
+}
+
 // The desired angular velocity is supplied in world coordinates; transform it
 // into the same body frame as omega before applying relative-rate damping.
 export function integrate(
@@ -188,14 +179,11 @@ export function integrate(
   dt = STEP,
 ) {
   const error = rotationError(model.attitude, target);
-  const desiredBodyRate = rotate(conjugate(model.attitude), desiredWorldRate);
-  const relativeRate = model.omega.map(
-    (value, i) => value - desiredBodyRate[i],
-  );
+  const rate = relativeRate(model, desiredWorldRate);
   const kp = 0.6 + model.gain * 0.074;
   const kd = 0.12 + model.damping * 0.078;
   const torque = limit(
-    error.map((value, i) => kp * value - kd * relativeRate[i]),
+    error.map((value, i) => kp * value - kd * rate[i]),
     LIMITS.torque,
   );
   // An actuator fault reduces delivered body-Y torque, including damping.
@@ -211,12 +199,7 @@ export function integrate(
       multiply(model.attitude, axisAngle(model.omega, speed * dt)),
     );
   const nextError = length(rotationError(model.attitude, target));
-  const nextRelativeRate = length(
-    model.omega.map(
-      (value, i) =>
-        value - rotate(conjugate(model.attitude), desiredWorldRate)[i],
-    ),
-  );
+  const nextRelativeRate = length(relativeRate(model, desiredWorldRate));
   model.dwell =
     nextError < LIMITS.error && nextRelativeRate < LIMITS.relativeRate
       ? Math.min(LIMITS.dwell, model.dwell + dt)

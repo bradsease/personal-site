@@ -1,34 +1,17 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile, readdir } from 'node:fs/promises';
+import { mount } from '../../bradsease/index/public/js/scenes/telescope/index.js';
+import { Element as BaseElement, fire } from './helpers/element.mjs';
 
 const moduleRoot = new URL(
   '../../bradsease/index/public/js/scenes/telescope/',
   import.meta.url,
 );
 const modelText = await readFile(new URL('model.js', moduleRoot), 'utf8');
-const modelURL = `data:text/javascript;base64,${Buffer.from(modelText).toString('base64')}`;
-const indexText = (
-  await readFile(new URL('index.js', moduleRoot), 'utf8')
-).replace("'./model.js'", JSON.stringify(modelURL));
-const { mount } = await import(
-  `data:text/javascript;base64,${Buffer.from(indexText).toString('base64')}`
-);
-
-class Element extends EventTarget {
-  constructor(document) {
-    super();
-    this.ownerDocument = document;
-    this.style = {
-      setProperty(name, value) {
-        this[name] = value;
-      },
-    };
-    this.attributes = new Map();
-    this.children = [];
-    this.parts = new Map();
-    this.value = '';
-  }
+const indexText = await readFile(new URL('index.js', moduleRoot), 'utf8');
+class Element extends BaseElement {
+  parts = new Map();
   set innerHTML(value) {
     this.html = value;
     for (const selector of [
@@ -37,42 +20,11 @@ class Element extends EventTarget {
       '[data-progress]',
       '.progress-value',
     ]) {
-      this.parts.set(selector, new Element(this.ownerDocument));
+      this.parts.set(selector, new Element('input', this.ownerDocument));
     }
   }
   querySelector(selector) {
     return this.parts.get(selector);
-  }
-  append(child) {
-    this.children.push(child);
-    child.parent = this;
-  }
-  remove() {
-    if (this.parent)
-      this.parent.children = this.parent.children.filter(
-        (child) => child !== this,
-      );
-  }
-  setAttribute(key, value) {
-    this.attributes.set(key, String(value));
-  }
-  getAttribute(key) {
-    return this.attributes.get(key) ?? null;
-  }
-  removeAttribute(key) {
-    this.attributes.delete(key);
-  }
-  focus() {
-    this.focused = true;
-  }
-  setPointerCapture(id) {
-    this.capture = id;
-  }
-  hasPointerCapture(id) {
-    return this.capture === id;
-  }
-  releasePointerCapture() {
-    this.capture = null;
   }
 }
 
@@ -133,13 +85,13 @@ function harness({ paused = false, state = {} } = {}) {
     },
     stroke() {},
   };
-  document.createElement = () => {
-    const element = new Element(document);
+  document.createElement = (tag) => {
+    const element = new Element(tag, document);
     element.getContext = () => context;
     return element;
   };
   const canvas = document.createElement('canvas'),
-    controls = new Element(document);
+    controls = document.createElement('div');
   const abort = new AbortController(),
     messages = [];
   let invalidations = 0;
@@ -179,14 +131,6 @@ function harness({ paused = false, state = {} } = {}) {
     },
     invalidations: () => invalidations,
   };
-}
-
-function fire(target, name, values = {}) {
-  const event = new Event(name, { cancelable: true });
-  for (const [key, value] of Object.entries(values))
-    Object.defineProperty(event, key, { value });
-  target.dispatchEvent(event);
-  return event;
 }
 
 test('shell-owned clock advances ring without redrawing held detector image', () => {
@@ -270,7 +214,7 @@ test('mouse drag and arrow keys preserve their pan directions and movement histo
     clientY: 10,
     button: 0,
   });
-  assert.equal(h.canvas.focused, true);
+  assert.equal(h.document.activeElement, h.canvas);
   h.clock(130);
   fire(h.canvas, 'pointermove', {
     pointerId: 1,

@@ -1,28 +1,24 @@
 /* Layout adapted from Hugo Coder. See /licenses/hugo-coder.txt. */
 @font-face {
   font-family: Lato;
-  font-style: normal;
   font-weight: 700;
   src: url('/fonts/lato-bold.woff2') format('woff2');
 }
 
 @font-face {
   font-family: Merriweather;
-  font-style: normal;
   font-weight: 300;
   src: url('/fonts/merriweather-light.woff2') format('woff2');
 }
 
 @font-face {
   font-family: 'Site Icons Solid';
-  font-style: normal;
   font-weight: 900;
   src: url('/fonts/icons-solid.woff2') format('woff2');
 }
 
 @font-face {
   font-family: 'Site Icons Brands';
-  font-style: normal;
   font-weight: 400;
   src: url('/fonts/icons-brands.woff2') format('woff2');
 }
@@ -106,7 +102,6 @@ img {
   }
 
   body {
-    margin: 0;
     color: var(--text);
     background-color: var(--background);
     font-family: Merriweather, Georgia, serif;
@@ -132,13 +127,8 @@ img {
     border-radius: 2px;
   }
 
-  p {
-    margin: 2rem 0;
-  }
-
   h1,
   h2 {
-    margin: 6.4rem 0 3.2rem;
     color: var(--heading);
     font-family: Lato, Helvetica, sans-serif;
     font-weight: 700;
@@ -150,13 +140,11 @@ img {
   }
 
   h2 {
-    font-size: 2.8rem;
     line-height: 3.2rem;
   }
 
   img {
     max-width: 100%;
-    border-style: none;
   }
 
   main {
@@ -210,10 +198,6 @@ img {
     color: var(--accent);
   }
 
-  .about .icon {
-    font-size: 3.2rem;
-  }
-
   .error h1 {
     margin: 0;
     font-size: 4.6rem;
@@ -242,7 +226,6 @@ img {
       line-height: 3.4rem;
     }
     h2 {
-      font-size: 2.6rem;
       line-height: 3rem;
     }
     .avatar img {
@@ -596,13 +579,14 @@ img {
   }
   .live #experiences,
   #transport {
-    top: max(18px, env(safe-area-inset-top));
+    --inset: 18px;
+    top: max(var(--inset), env(safe-area-inset-top));
   }
   .live #experiences {
-    left: max(18px, env(safe-area-inset-left));
+    left: max(var(--inset), env(safe-area-inset-left));
   }
   #transport {
-    right: max(18px, env(safe-area-inset-right));
+    right: max(var(--inset), env(safe-area-inset-right));
   }
   .live #experiences > button:first-child {
     margin-right: 6px;
@@ -621,17 +605,17 @@ img {
   #scene-controls:empty {
     display: none;
   }
-  #scene-controls .control-group {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex-wrap: wrap;
-    gap: 2px;
-  }
+  #scene-controls .control-group,
   #scene-controls label {
     display: inline-flex;
     align-items: center;
     justify-content: center;
+  }
+  #scene-controls .control-group {
+    flex-wrap: wrap;
+    gap: 2px;
+  }
+  #scene-controls label {
     gap: 10px;
     min-height: 44px;
     margin: 0 10px;
@@ -687,21 +671,12 @@ img {
     background: #e5e8ff;
   }
   @media (max-width: 540px) {
-    .live #experiences {
-      left: max(10px, env(safe-area-inset-left));
-    }
     .live #experiences,
     #transport {
-      top: max(10px, env(safe-area-inset-top));
-    }
-    #transport {
-      right: max(10px, env(safe-area-inset-right));
+      --inset: 10px;
     }
     #scene-controls {
       bottom: max(14px, env(safe-area-inset-bottom));
-    }
-    #scene-controls.gnc {
-      width: 294px;
     }
     #scene-controls label {
       margin: 0 6px;

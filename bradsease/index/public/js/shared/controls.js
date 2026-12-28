@@ -10,17 +10,21 @@ const paths = {
   play: '<path d="m8 4 12 8-12 8Z"/>',
 };
 
-export function icon(name) {
-  return `<svg aria-hidden="true" viewBox="0 0 24 24">${paths[name] || ''}</svg>`;
+export function svg(body) {
+  return `<svg aria-hidden="true" viewBox="0 0 24 24">${body}</svg>`;
 }
 
-export function button(name, artwork, action) {
+export function icon(name) {
+  return svg(paths[name] || '');
+}
+
+export function button(name, artwork, action, signal) {
   const element = document.createElement('button');
   element.type = 'button';
   element.setAttribute('aria-label', name);
   element.title = name;
   element.innerHTML = artwork;
-  element.addEventListener('click', action);
+  element.addEventListener('click', action, { signal });
   return element;
 }
 

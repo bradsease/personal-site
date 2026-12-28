@@ -2,76 +2,10 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { setImmediate as settle } from 'node:timers/promises';
 import { experiences } from '../../bradsease/index/public/js/registry.js';
+import { Element } from './helpers/element.mjs';
 
 // Exercise main.js with a small DOM and history stack. Scene doubles let the
 // tests control when a module finishes loading without a browser or GPU.
-class Element extends EventTarget {
-  children = [];
-  attributes = new Map();
-  dataset = {};
-  style = { setProperty() {} };
-  classes = new Set();
-  classList = {
-    contains: (name) => this.classes.has(name),
-    toggle: (name, on) =>
-      on ? this.classes.add(name) : this.classes.delete(name),
-  };
-  constructor(tag) {
-    super();
-    this.tagName = tag;
-  }
-  append(...nodes) {
-    for (const node of nodes) {
-      node.remove();
-      this.children.push(node);
-      node.parentNode = this;
-    }
-  }
-  remove() {
-    if (this.parentNode)
-      this.parentNode.children = this.parentNode.children.filter(
-        (n) => n !== this,
-      );
-    this.parentNode = null;
-  }
-  replaceChildren() {
-    this.children = [];
-  }
-  querySelectorAll(tag) {
-    return this.children.filter((child) => child.tagName === tag);
-  }
-  querySelector(tag) {
-    if (tag === 'svg' && this.innerHTML?.includes('<svg'))
-      return new Element('svg');
-    return this.querySelectorAll(tag)[0] ?? null;
-  }
-  getBoundingClientRect() {
-    return { width: 0, height: 0 };
-  }
-  setAttribute(name, value) {
-    this.attributes.set(name, String(value));
-  }
-  getAttribute(name) {
-    return this.attributes.get(name) ?? null;
-  }
-  removeAttribute(name) {
-    this.attributes.delete(name);
-  }
-  focus() {
-    document.activeElement = this;
-  }
-  click() {
-    this.dispatchEvent(new Event('click'));
-  }
-  scrollTo({ top, behavior }) {
-    this.scrollTop = top;
-    this.behavior = behavior;
-  }
-  getContext() {
-    return { setTransform() {} };
-  }
-}
-
 let session = 0;
 async function openSite(t, { hash = '', reduced = true } = {}) {
   const window = new EventTarget();
@@ -258,6 +192,11 @@ test('switching preserves scene state and one Back restores the original gallery
     }
     scene.saved = { target: id };
   }
+  for (const stale of f.mounts.slice(0, -1)) {
+    assert.equal(stale.signal.aborted, true);
+    stale.announce('Late notification');
+  }
+  assert.equal(f['scene-status'].textContent, 'Astrometry');
   assert.deepEqual(f.mounts[2].state, { target: 'gnc' });
   history.back();
   await settle();
@@ -359,4 +298,27 @@ test('a failed launch announces the error, restores focus and leaves no extra hi
   assert.equal(f.profile.hidden, false);
   assert.equal(f.viewport.hidden, true);
   assert.match(f['scene-status'].textContent, /could not open/);
+});
+
+test('a partial mount cannot leave controls or callbacks in the next scene', async (t) => {
+  const f = await openSite(t);
+  t.mock.method(console, 'warn', () => {});
+  let failed;
+  experiences[0].load = async () => ({
+    mount(context) {
+      failed = context;
+      context.controls.append(document.createElement('input'));
+      throw new Error('Failed during mount');
+    },
+  });
+  f.rows[0].click();
+  await settle();
+  assert.equal(failed.signal.aborted, true);
+  assert.equal(failed.controls.children.length, 0);
+  assert.equal(failed.canvas.hidden, true);
+  f.rows[1].click();
+  await settle();
+  failed.announce('Stale error');
+  assert.equal(f['scene-status'].textContent, experiences[1].accessibleName);
+  assert.equal(document.activeElement, f.mounts[0].canvas);
 });

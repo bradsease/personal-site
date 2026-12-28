@@ -474,12 +474,6 @@ export function mount(ctx) {
       return true;
     },
     snapshot: () => ({ place, selected, clocks, poses }),
-    dispose() {
-      for (const body of [globe, lunar]) {
-        for (const uniform of Object.values(body.material.uniforms))
-          uniform.value.dispose?.();
-      }
-      disposeTree(world);
-    },
+    dispose: () => disposeTree(world),
   };
 }

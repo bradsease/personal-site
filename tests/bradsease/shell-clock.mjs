@@ -1,15 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-
-// Import the deployed implementation without changing Node's module configuration.
-const source = await readFile(
-  new URL('../../bradsease/index/public/js/shared/clock.js', import.meta.url),
-  'utf8',
-);
-const { createClock } = await import(
-  `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
-);
+import { createClock } from '../../bradsease/index/public/js/shared/clock.js';
 
 function fixture(t) {
   const keys = ['document', 'requestAnimationFrame', 'cancelAnimationFrame'];

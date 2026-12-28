@@ -1,87 +1,24 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { getEventListeners } from 'node:events';
+import { THREE } from '../../bradsease/index/public/js/shared/three.js';
+import * as D from '../../bradsease/index/public/js/scenes/gnc/dynamics.js';
+import { mount } from '../../bradsease/index/public/js/scenes/gnc/index.js';
+import { Element as BaseElement, fire } from './helpers/element.mjs';
 
-const root = new URL('../../bradsease/index/public/js/', import.meta.url);
-const data = (source) =>
-  `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`;
-const threeURL = data(
-  await readFile(new URL('vendor/three/three.module.js', root), 'utf8'),
-);
-const dynamicsURL = data(
-  await readFile(new URL('scenes/gnc/dynamics.js', root), 'utf8'),
-);
-const THREE = await import(threeURL);
-const D = await import(dynamicsURL);
-const source = await readFile(new URL('scenes/gnc/index.js', root), 'utf8');
-const { mount } = await import(
-  data(
-    source
-      .replace(
-        "import { THREE } from '../../shared/three.js';",
-        `import * as THREE from '${threeURL}';`,
-      )
-      .replace("'./dynamics.js'", `'${dynamicsURL}'`),
-  )
-);
-
-class Element {
-  constructor(tagName = 'div') {
-    this.tagName = tagName;
-    this.children = [];
-    this.attributes = new Map();
-    this.listeners = new Map();
-    this.style = {
-      setProperty(name, value) {
-        this[name] = String(value);
-      },
-    };
-    this.captures = new Set();
+class Element extends BaseElement {
+  events = new Set();
+  addEventListener(type, ...args) {
+    this.events.add(type);
+    super.addEventListener(type, ...args);
   }
-  append(...children) {
-    for (const child of children) {
-      child.parent = this;
-      this.children.push(child);
-    }
-  }
-  setAttribute(key, value) {
-    this.attributes.set(key, String(value));
-  }
-  getAttribute(key) {
-    return this.attributes.get(key);
-  }
-  removeAttribute(key) {
-    this.attributes.delete(key);
-  }
-  addEventListener(type, handler) {
-    this.listeners.set(type, handler);
-  }
-  removeEventListener(type) {
-    this.listeners.delete(type);
-  }
-  remove() {
-    if (this.parent)
-      this.parent.children = this.parent.children.filter(
-        (child) => child !== this,
-      );
-  }
-  focus(options) {
-    document.activeElement = this;
-    this.focusOptions = options;
-  }
-  setPointerCapture(id) {
-    this.captures.add(id);
-  }
-  hasPointerCapture(id) {
-    return this.captures.has(id);
-  }
-  releasePointerCapture(id) {
-    this.captures.delete(id);
-    this.fire('lostpointercapture', { pointerId: id });
+  get hasListeners() {
+    return [...this.events].some(
+      (type) => getEventListeners(this, type).length,
+    );
   }
   fire(type, extra = {}) {
-    const event = {
-      target: this,
+    return fire(this, type, {
       pointerId: 1,
       pointerType: 'mouse',
       button: 0,
@@ -90,18 +27,8 @@ class Element {
       clientX: 100,
       clientY: 100,
       timeStamp: 0,
-      defaultPrevented: false,
-      propagationStopped: false,
-      preventDefault() {
-        this.defaultPrevented = true;
-      },
-      stopPropagation() {
-        this.propagationStopped = true;
-      },
       ...extra,
-    };
-    this.listeners.get(type)?.(event);
-    return event;
+    });
   }
 }
 globalThis.document = { createElement: (tag) => new Element(tag) };
@@ -479,9 +406,7 @@ test('dispose and abort remove controls/listeners and release geometry/materials
   f.module.dispose();
   assert.equal(f.controls.children.length, 0);
   assert.ok([...counts.values()].every((count) => count === 1));
-  assert.ok(
-    [...targets, ...sliders].every((element) => element.listeners.size === 0),
-  );
+  assert.ok([...targets, ...sliders].every((element) => !element.hasListeners));
   assert.equal(f.module.update(1), false);
   f.module.draw();
   assert.equal(f.draws, draws);
@@ -679,7 +604,7 @@ test('focused arrow keys orbit with full longitude and clamped pitch, without zo
   for (let i = 0; i < 60; i++) {
     const event = f.canvas.fire('keydown', { key: 'ArrowRight' });
     assert.equal(event.defaultPrevented, true);
-    assert.equal(event.propagationStopped, true);
+    assert.equal(event.cancelBubble, true);
   }
   assert.ok(
     f.module.snapshot().view.yaw >= 0 &&
@@ -882,11 +807,11 @@ test('abort during captured drag removes canvas handlers and restores shared can
   const before = f.module.snapshot();
   f.abort.abort();
   assert.equal(f.canvas.captures.size, 0);
-  assert.equal(f.canvas.listeners.size, 0);
+  assert.equal(f.canvas.hasListeners, false);
   assert.equal(f.canvas.style.cursor, undefined);
   assert.equal(f.canvas.style.touchAction, undefined);
-  assert.equal(f.canvas.getAttribute('aria-label'), undefined);
-  assert.equal(f.canvas.getAttribute('tabindex'), undefined);
+  assert.equal(f.canvas.getAttribute('aria-label'), null);
+  assert.equal(f.canvas.getAttribute('tabindex'), null);
   f.canvas.fire('pointermove', { pointerId: 12, clientX: 300 });
   f.canvas.fire('keydown', { key: 'Home' });
   f.module.resize(1000, 600, 1);
@@ -1060,7 +985,7 @@ test('fault setting reaches fixed-step dynamics only on playback and persists in
     'false',
   );
   f.module.dispose();
-  assert.equal(input.listeners.size, 0);
+  assert.equal(input.hasListeners, false);
   restored.module.dispose();
   nominal.module.dispose();
 });

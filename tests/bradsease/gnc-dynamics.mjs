@@ -1,19 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import * as D from '../../bradsease/index/public/js/scenes/gnc/dynamics.js';
 
-// The deployed files are native browser ES modules; importing a data URL keeps
-// these tests independent of a repository-wide Node package configuration.
-const source = await readFile(
-  new URL(
-    '../../bradsease/index/public/js/scenes/gnc/dynamics.js',
-    import.meta.url,
-  ),
-  'utf8',
-);
-const D = await import(
-  `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
-);
 const identity = [0, 0, 0, 1];
 const near = (a, b, epsilon = 1e-9) =>
   assert.ok(Math.abs(a - b) < epsilon, `${a} ≉ ${b}`);
