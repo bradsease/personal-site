@@ -57,15 +57,19 @@ class StaticSiteTests(unittest.TestCase):
 
     def test_required_public_files_exist(self):
         for site in SITES:
-            for name in (
+            required = [
                 "index.html",
                 "404.html",
                 "sitemap.xml",
                 "css/site.css",
-                "images/profile_pic.png",
                 "images/favicon-16x16.png",
                 "images/favicon-32x32.png",
-            ):
+            ]
+            if site == "bradsease":
+                required.extend(["images/profile_pic.avif", "images/profile_pic.jpg"])
+            else:
+                required.append("images/profile_pic.png")
+            for name in required:
                 with self.subTest(site=site, path=name):
                     self.assertTrue((public(site) / name).is_file())
 
@@ -89,6 +93,10 @@ class StaticSiteTests(unittest.TestCase):
                             )
                         if "src" in attrs:
                             self.assert_local_file(site, attrs["src"])
+                        if "srcset" in attrs:
+                            for candidate in attrs["srcset"].split(","):
+                                url = candidate.strip().split()[0]
+                                self.assert_local_file(site, url)
                         if tag == "link":
                             rel = attrs.get("rel", "").split()
                             self.assertNotIn("feed", rel)
@@ -136,8 +144,28 @@ class StaticSiteTests(unittest.TestCase):
                 self.assertEqual(canonical, [origin + "/"])
                 images = [attrs for tag, attrs in elements if tag == "img"]
                 self.assertEqual(len(images), 1)
-                self.assertEqual(images[0]["src"], "/images/profile_pic.png")
                 self.assertTrue(images[0]["alt"])
+                if site == "bradsease":
+                    sources = [attrs for tag, attrs in elements if tag == "source"]
+                    self.assertEqual(
+                        sources,
+                        [
+                            {
+                                "srcset": "/images/profile_pic.avif",
+                                "type": "image/avif",
+                            }
+                        ],
+                    )
+                    self.assertEqual(images[0]["src"], "/images/profile_pic.jpg")
+                    self.assertEqual(images[0]["width"], "400")
+                    self.assertEqual(images[0]["height"], "400")
+                    self.assertEqual(images[0]["fetchpriority"], "high")
+                    avif = (public(site) / "images" / "profile_pic.avif").read_bytes()
+                    self.assertEqual(avif[4:12], b"ftypavif")
+                    jpg = (public(site) / "images" / "profile_pic.jpg").read_bytes()
+                    self.assertEqual(jpg[:3], b"\xff\xd8\xff")
+                else:
+                    self.assertEqual(images[0]["src"], "/images/profile_pic.png")
 
     def test_error_links_return_to_same_site(self):
         for site in SITES:

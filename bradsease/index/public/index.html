@@ -42,7 +42,16 @@
         <section id="identity" class="horizon">
           <div class="about">
             <div class="avatar">
-              <img src="/images/profile_pic.png" alt="Brad Sease" />
+              <picture>
+                <source srcset="/images/profile_pic.avif" type="image/avif" />
+                <img
+                  src="/images/profile_pic.jpg"
+                  alt="Brad Sease"
+                  width="400"
+                  height="400"
+                  fetchpriority="high"
+                />
+              </picture>
             </div>
 
             <h1>Brad Sease, PhD</h1>
