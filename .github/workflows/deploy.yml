@@ -1,0 +1,86 @@
+name: Deploy
+
+on:
+  push:
+    branches:
+      - main
+      - beta
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-${{ github.ref_name }}
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    name: Deploy to ${{ github.ref_name == 'main' && 'Production' || 'Beta' }}
+    if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/beta'
+    runs-on: ubuntu-latest
+    environment: ${{ github.ref_name == 'main' && 'Production' || 'Beta' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+
+      - name: Run static-site tests
+        run: python3 -B -m unittest discover -s tests -v
+
+      - name: Set up Node.js
+        if: hashFiles('tests/bradsease/*.mjs') != ''
+        uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+
+      - name: Run interactive-portfolio tests
+        if: hashFiles('tests/bradsease/*.mjs') != ''
+        run: node --test tests/bradsease/*.mjs
+
+      - name: Deploy site assets via rsync
+        env:
+          SSH_HOST: ${{ vars.SSH_HOST }}
+          SSH_USER: ${{ vars.SSH_USER }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          # Beta currently uses SSH_KNOWN_HOST; Production uses SSH_KNOWN_HOSTS.
+          SSH_KNOWN_HOSTS: ${{ vars.SSH_KNOWN_HOSTS || vars.SSH_KNOWN_HOST }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          set -euo pipefail
+
+          for name in SSH_HOST SSH_USER DEPLOY_PATH SSH_KNOWN_HOSTS SSH_PRIVATE_KEY; do
+            if [ -z "${!name}" ]; then
+              echo "::error::Missing required environment setting: ${name}"
+              exit 1
+            fi
+          done
+
+          tmp="$(mktemp -d)"
+          trap 'rm -rf "$tmp"' EXIT
+          chmod 700 "$tmp"
+
+          printf '%s\n' "$SSH_PRIVATE_KEY" > "$tmp/id_deploy"
+          chmod 600 "$tmp/id_deploy"
+
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > "$tmp/known_hosts"
+          chmod 644 "$tmp/known_hosts"
+
+          ssh_cmd="ssh -i $tmp/id_deploy -o IdentitiesOnly=yes -o BatchMode=yes -o StrictHostKeyChecking=yes -o UserKnownHostsFile=$tmp/known_hosts"
+
+          for site in bradandcat bradsease catives; do
+            src="${site}/index/public/"
+            dest="${DEPLOY_PATH%/}/${site}/index/public/"
+            if [ ! -d "$src" ]; then
+              echo "::error::Missing source directory: ${src}"
+              exit 1
+            fi
+            echo "Deploying ${src} -> ${SSH_USER}@${SSH_HOST}:${dest}"
+            rsync -rlcz --delete --delay-updates --no-links \
+              --chmod=Du=rwx,Dgo=rx,Fu=rw,Fgo=r \
+              -e "$ssh_cmd" \
+              "$src" \
+              "${SSH_USER}@${SSH_HOST}:${dest}"
+          done
