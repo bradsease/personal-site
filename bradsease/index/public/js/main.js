@@ -46,8 +46,8 @@ const clock = createClock((dt, dirty) => {
   try {
     const changed = !paused && scene.update(dt);
     if (changed || dirty) scene.draw();
-  } catch (error) {
-    fail(error);
+  } catch {
+    fail();
   }
 });
 
@@ -115,16 +115,17 @@ function scrollProfile(gallery) {
   (gallery ? up : explore).focus({ preventScroll: true });
 }
 function layout(entry) {
-  const changingLayout = stage.classList.contains('live') !== !!entry;
+  const live = Boolean(entry);
+  const changingLayout = stage.classList.contains('live') !== live;
   const before = new Map();
   if (changingLayout && originRow && !reduced.matches) {
     for (const [id, tile] of tiles)
       before.set(id, tile.querySelector('svg').getBoundingClientRect());
   }
-  profile.hidden = !!entry;
+  profile.hidden = live;
   viewport.hidden = transport.hidden = controls.hidden = home.hidden = !entry;
-  stage.classList.toggle('live', !!entry);
-  document.body.classList.toggle('scene-open', !!entry);
+  stage.classList.toggle('live', live);
+  document.body.classList.toggle('scene-open', live);
   if (changingLayout) (entry ? stage : launch).append(navigation);
   for (const [id, tile] of tiles) {
     if (entry) {
@@ -153,8 +154,8 @@ function setPaused(value) {
   playback();
   try {
     selection?.scene?.setPaused?.(value);
-  } catch (error) {
-    fail(error);
+  } catch {
+    fail();
     return;
   }
   clock.pause(value);
@@ -164,8 +165,8 @@ function setPaused(value) {
 function disposeScene(scene) {
   try {
     scene?.dispose?.();
-  } catch (error) {
-    console.warn('Scene cleanup failed', error);
+  } catch {
+    // Continue clearing the selection even if disposal fails.
   }
 }
 function clearSelection() {
@@ -176,8 +177,8 @@ function clearSelection() {
   if (scene) {
     try {
       snapshots.set(id, scene.snapshot());
-    } catch (error) {
-      console.warn('Scene snapshot unavailable', error);
+    } catch {
+      // Keep the previous snapshot and let navigation continue.
     }
   }
   controller.abort();
@@ -192,8 +193,7 @@ function clearSelection() {
 }
 function handleWebGLContextLost(event) {
   event.preventDefault();
-  if (selection?.canvas === event.currentTarget)
-    fail(new Error('WebGL context lost'));
+  if (selection?.canvas === event.currentTarget) fail();
 }
 function releaseWebGL() {
   if (!webgl) return;
@@ -299,19 +299,18 @@ async function show(id) {
     clock.start(!paused);
     canvas.focus({ preventScroll: true });
     announce(entry.accessibleName);
-  } catch (error) {
+  } catch {
     if (signal.aborted) return;
     if (!selection.scene) {
       controller.abort();
       disposeScene(scene);
     }
-    fail(error);
+    fail();
   } finally {
     if (!signal.aborted) stage.removeAttribute('aria-busy');
   }
 }
-function fail(error) {
-  console.warn('Portfolio experience unavailable', error);
+function fail() {
   returnHome();
   announce(
     'This experience could not open. Your profile and other experiences are available.',
@@ -408,8 +407,8 @@ window.addEventListener('hashchange', followLocation);
 window.addEventListener('resize', () => {
   try {
     resize();
-  } catch (error) {
-    fail(error);
+  } catch {
+    fail();
   }
 });
 document.addEventListener('visibilitychange', () => clock.visibility());

@@ -283,13 +283,30 @@ test('Escape cancels a pending launch and a late module cannot reopen it', async
   assert.equal(document.activeElement, f.rows[0]);
 });
 
+test('snapshot and cleanup failures do not block switching scenes', async (t) => {
+  const f = await openSite(t);
+  f.rows[0].click();
+  await settle();
+  const first = f.mounts[0];
+  first.snapshot = () => {
+    throw new Error('Snapshot failed');
+  };
+  first.dispose = () => {
+    throw new Error('Cleanup failed');
+  };
+  f.rows[1].click();
+  await settle();
+  assert.equal(first.signal.aborted, true);
+  assert.equal(f.mounts[1].id, experiences[1].id);
+  assert.equal(document.activeElement, f.mounts[1].canvas);
+});
+
 test('a failed launch announces the error, restores focus and leaves no extra history entry', async (t) => {
   const f = await openSite(t);
   const [first] = experiences;
   first.load = async () => {
     throw new Error('Unavailable');
   };
-  t.mock.method(console, 'warn', () => {});
   f.row(first.id).click();
   await settle();
   assert.equal(f.entries.length, 1);
@@ -302,7 +319,6 @@ test('a failed launch announces the error, restores focus and leaves no extra hi
 
 test('a partial mount cannot leave controls or callbacks in the next scene', async (t) => {
   const f = await openSite(t);
-  t.mock.method(console, 'warn', () => {});
   let failed;
   experiences[0].load = async () => ({
     mount(context) {
