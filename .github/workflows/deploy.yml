@@ -45,8 +45,7 @@ jobs:
           SSH_HOST: ${{ vars.SSH_HOST }}
           SSH_USER: ${{ vars.SSH_USER }}
           DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
-          # Beta currently uses SSH_KNOWN_HOST; Production uses SSH_KNOWN_HOSTS.
-          SSH_KNOWN_HOSTS: ${{ vars.SSH_KNOWN_HOSTS || vars.SSH_KNOWN_HOST }}
+          SSH_KNOWN_HOSTS: ${{ vars.SSH_KNOWN_HOSTS }}
           SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
         run: |
           set -euo pipefail
