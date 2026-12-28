@@ -109,10 +109,6 @@ class StaticSiteTests(unittest.TestCase):
                 self.assertNotIn("@import", css)
                 urls = re.findall(r"url\([\"']?([^\"')]+)[\"']?\)", css)
                 expected = {"/fonts/lato-bold.woff2", "/fonts/merriweather-light.woff2"}
-                if site == "bradsease":
-                    expected.update(
-                        {"/fonts/icons-solid.woff2", "/fonts/icons-brands.woff2"}
-                    )
                 self.assertEqual(set(urls), expected)
                 self.assertEqual(
                     {p.name for p in (public(site) / "fonts").iterdir()},
@@ -195,9 +191,20 @@ class StaticSiteTests(unittest.TestCase):
                 ("Keybase", "https://keybase.io/bradsease"),
             ],
         )
-        icons = [attrs for tag, attrs in elements if tag == "i"]
+        self.assertEqual([attrs for tag, attrs in elements if tag == "i"], [])
+        icons = [
+            attrs
+            for tag, attrs in elements
+            if tag == "svg" and "icon" in attrs.get("class", "").split()
+        ]
         self.assertEqual(len(icons), 5)
         self.assertTrue(all(i.get("aria-hidden") == "true" for i in icons))
+        self.assertTrue(all(i.get("fill") == "currentColor" for i in icons))
+        self.assertTrue(all("viewbox" in i for i in icons))
+        html = (public("bradsease") / "index.html").read_text()
+        self.assertIn("Font Awesome Free 5.7.2", html)
+        self.assertIn("https://fontawesome.com/license/free", html)
+        self.assertIn("CC BY 4.0", html)
         self.assertTrue((public("bradsease") / ".well-known" / "keybase.txt").is_file())
 
     def test_brad_pages_share_twilight_with_accessible_contrast(self):

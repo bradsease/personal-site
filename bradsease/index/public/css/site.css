@@ -11,18 +11,6 @@
   src: url('/fonts/merriweather-light.woff2') format('woff2');
 }
 
-@font-face {
-  font-family: 'Site Icons Solid';
-  font-weight: 900;
-  src: url('/fonts/icons-solid.woff2') format('woff2');
-}
-
-@font-face {
-  font-family: 'Site Icons Brands';
-  font-weight: 400;
-  src: url('/fonts/icons-brands.woff2') format('woff2');
-}
-
 /* Keep the original browser resets and icons in print as well as on screen. */
 html {
   line-height: 1.15;
@@ -40,41 +28,13 @@ img {
   border-style: none;
 }
 
-/* Original Font Awesome 5.7.2 glyphs; no icon library is needed. */
-.icon {
-  display: inline-block;
-  font-family: 'Site Icons Solid';
-  font-style: normal;
-  font-weight: 900;
-  font-variant: normal;
-  line-height: 1;
-  text-rendering: auto;
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-.icon.brand {
-  font-family: 'Site Icons Brands';
-  font-weight: 400;
-}
-
+/* Original Font Awesome 5.7.2 icons (CC BY 4.0); no icon font is needed. */
 .about .icon {
-  font-size: 2em;
-}
-.icon-envelope::before {
-  content: '\f0e0';
-}
-.icon-graduation-cap::before {
-  content: '\f19d';
-}
-.icon-github::before {
-  content: '\f09b';
-}
-.icon-linkedin::before {
-  content: '\f08c';
-}
-.icon-key::before {
-  content: '\f084';
+  display: inline-block;
+  width: auto;
+  height: 2em;
+  fill: currentColor;
+  stroke: none;
 }
 
 /* Twilight is shared by both pages. Leave print colors to the browser. */
@@ -384,6 +344,12 @@ img {
     stroke-linecap: round;
     stroke-linejoin: round;
     flex-shrink: 0;
+  }
+  #portfolio .about .icon {
+    width: auto;
+    height: 2em;
+    fill: currentColor;
+    stroke: none;
   }
   #experiences,
   #transport,

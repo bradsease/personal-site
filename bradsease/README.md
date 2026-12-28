@@ -31,8 +31,8 @@ directly because this server uses its own response for unknown paths.
 - `sitemap.xml` lists only the homepage.
 - `.well-known/keybase.txt` contains verification text. Keep it unchanged.
 - `images/` holds the portrait, gallery previews and favicons.
-- `fonts/` holds the four local font files.
-- `licenses/` contains notices for the fonts and adapted layout.
+- `fonts/` holds the two local text font files.
+- `licenses/` contains notices for the fonts, icons and adapted layout.
 - `css/site.css` defines the site layout, screen colors, shared controls and print rules.
 - `js/` contains the interactive shell, scene modules and pinned local Three.js.
 
@@ -40,11 +40,12 @@ The gallery image `images/missions.jpg` is an atlas render.
 See the [Solar System Scope texture credits](index/public/js/scenes/missions/textures/credits.txt)
 for attribution, rendering changes and the CC BY 4.0 licence.
 
-## Local fonts and licences
+## Local fonts, icons and licences
 
-The original font files keep the same text and icon appearance.
+The original text font files and inline SVG icons keep the same appearance.
 Do not replace them with system fonts or different icons without a visual check.
-The icon fonts need no Font Awesome CSS or JavaScript.
+The contact icons are inlined directly in `index.html` and need no icon font,
+Font Awesome CSS or JavaScript.
 
 - Lato Bold: Lato v25, Latin, from Google Fonts.
   Source: `https://fonts.gstatic.com/s/lato/v25/S6u9w4BMUTPHh6UVSwiPGQ.woff2`
@@ -52,15 +53,21 @@ The icon fonts need no Font Awesome CSS or JavaScript.
 - Merriweather Light: Merriweather v33, Latin, from Google Fonts.
   Source: `https://fonts.gstatic.com/s/merriweather/v33/u-4e0qyriQwlOrhSvowK_l5UcA6zuSYEqOzpPe3HOZJ5eX1WtLaQwmYiSeqqJ-k.woff2`
   Licence: `index/public/licenses/merriweather.txt`.
-- Solid and brand icons: Font Awesome Free 5.7.2, by Fonticons, Inc.
-  Sources: `https://use.fontawesome.com/releases/v5.7.2/webfonts/fa-solid-900.woff2`
-  and `https://use.fontawesome.com/releases/v5.7.2/webfonts/fa-brands-400.woff2`.
+- Contact icons: Font Awesome Free 5.7.2, by Fonticons, Inc., under CC BY 4.0
+  (`https://creativecommons.org/licenses/by/4.0/`).
+  Sources: `solid/envelope.svg`, `solid/graduation-cap.svg`, `solid/key.svg`,
+  `brands/github.svg` and `brands/linkedin.svg` from
+  `https://github.com/FortAwesome/Font-Awesome/tree/5.7.2/svgs/`.
+  Changes: inlined in `index.html` with `class="icon"`, `aria-hidden="true"`,
+  `fill="currentColor"` and CSS sizing; `viewBox` and `<path>` geometry are
+  unchanged. Brand icons (`github`, `linkedin`) are used only to link to Brad's
+  profiles on those services.
   Licence: `index/public/licenses/fontawesome.txt`.
 - Layout: Adapted from Hugo Coder, copyright 2018 Luiz F. A. de Prá.
   Licence: `index/public/licenses/hugo-coder.txt`.
 
-These files are stored in this repository. They are not downloaded during publication or page loading.
-Keep the licence notices when you copy the site.
+These assets are stored in this repository. They are not downloaded during publication or page loading.
+Keep the licence notices and attribution comments when you copy the site.
 
 ## Checks
 
