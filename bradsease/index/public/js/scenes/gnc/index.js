@@ -738,7 +738,7 @@ export function mount({
     drag = null;
     lastTap = null;
     canvas.style.cursor = 'grab';
-    if (id != null) releasePointer(id);
+    if (id !== null && id !== undefined) releasePointer(id);
   }
   function finishPointer(event, cancelled = false) {
     if (!drag || event.pointerId !== drag.id) return;
@@ -764,12 +764,7 @@ export function mount({
     releasePointer(ended.id);
   }
   listen(canvas, 'pointerdown', (event) => {
-    if (
-      drag ||
-      event.isPrimary === false ||
-      (event.button != null && event.button !== 0)
-    )
-      return;
+    if (drag || event.isPrimary === false || (event.button ?? 0) !== 0) return;
     event.preventDefault();
     canvas.focus({ preventScroll: true });
     drag = {
@@ -815,7 +810,7 @@ export function mount({
   listen(canvas, 'lostpointercapture', (event) => finishPointer(event, true));
   listen(canvas, 'blur', cancelGesture);
   listen(canvas, 'dblclick', (event) => {
-    if (event.button != null && event.button !== 0) return;
+    if ((event.button ?? 0) !== 0) return;
     event.preventDefault();
     resetView();
   });
