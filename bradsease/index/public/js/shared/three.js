@@ -15,6 +15,27 @@ export function createRenderer(canvas) {
   return renderer;
 }
 
+// Omit transparent margins from the multisampled buffer. Keep the original
+// projection and pointer/focus area by offsetting the WebGL viewport inside
+// the full-size border-box canvas. Align the insets to device pixels.
+export function setRenderArea(renderer, width, height, x, y, radius) {
+  const ratio = renderer.getPixelRatio();
+  // Fractional CSS padding can resample the canvas even at integer DPR.
+  function inset(distance) {
+    let pixels = Math.max(0, Math.floor(distance - radius));
+    while (pixels && !Number.isInteger(pixels * ratio)) pixels--;
+    return pixels;
+  }
+  const top = inset(y),
+    bottom = inset(height - y);
+  const left = inset(x),
+    right = inset(width - x);
+  const { style } = renderer.domElement;
+  style.padding = `${top}px ${right}px ${bottom}px ${left}px`;
+  renderer.setSize(width - left - right, height - top - bottom, false);
+  renderer.setViewport(-left, -bottom, width, height);
+}
+
 export function resetRenderer(renderer) {
   renderer.setRenderTarget(null);
   renderer.setScissorTest(false);
@@ -39,6 +60,7 @@ export function releaseRenderer(renderer) {
 export function disposeTree(root) {
   const resources = new Set();
   root.traverse((object) => {
+    if (object.isInstancedMesh) resources.add(object);
     if (object.geometry) resources.add(object.geometry);
     for (const material of [object.material].flat().filter(Boolean)) {
       resources.add(material);

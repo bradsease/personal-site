@@ -1,4 +1,4 @@
-import { THREE as T, disposeTree } from '../../shared/three.js';
+import { THREE as T, disposeTree, setRenderArea } from '../../shared/three.js';
 import { button } from '../../shared/controls.js';
 import { drag, element, tool } from './common.js';
 import { missions } from './data.js';
@@ -59,6 +59,7 @@ const views = {
     labels: { webb: -42, roman: 42 },
   },
 };
+const l2Offset = 0.42;
 const colors = {
   ice: '#76efff',
   terra: '#c0adff',
@@ -74,7 +75,8 @@ const colors = {
 };
 
 // Convert right-handed coordinates to Three's Y-up convention.
-const point = ([x, y, z], unit) => new T.Vector3(x / unit, z / unit, -y / unit);
+const point = ([x, y, z], unit, out = new T.Vector3()) =>
+  out.set(x / unit, z / unit, -y / unit);
 
 function planet(isMoon, invalidate) {
   const loader = new T.TextureLoader();
@@ -114,7 +116,8 @@ function planet(isMoon, invalidate) {
           vec3 bright = mix(surface*vec3(.75,.96,1.26), vec3(1.), cloud*.91);
           bright = bright * (.46+.64*max(0.,light)) + vec3(.04,.12,.26);
           surface = mix(dark,bright,smoothstep(-.25,.38,light));
-          surface += vec3(.17,.48,1.)*pow(rim,2.) + vec3(.54,.7,1.)*pow(rim,8.);
+          float rim2 = rim*rim, rim4 = rim2*rim2;
+          surface += vec3(.17,.48,1.)*rim2 + vec3(.54,.7,1.)*(rim4*rim4);
         }
         gl_FragColor = vec4(surface,1.);
       }`,
@@ -171,7 +174,7 @@ export function mount(ctx) {
   const clocks = state?.clocks ?? { earth: 0, geo: 0, moon: 0, l2: 0 };
   const poses = state?.poses ?? {};
   let place, view, pose, selected, labels, axis;
-  let width, height, cx, cy, scale;
+  let width, height, cx, cy, scale, extent;
   let lastDay = -1,
     linksDirty = true;
 
@@ -225,6 +228,17 @@ export function mount(ctx) {
     disposeTree(tracks);
     tracks.clear();
     dots.replaceChildren();
+    // Rotation preserves distance to the frame origin. Include the offset
+    // Earth and its full forecast in the L2 view.
+    const center = new T.Vector3(place === 'l2' ? -l2Offset : 0, 0, 0);
+    extent = 0;
+    if (place === 'l2') {
+      for (const v of trajectory('earth'))
+        extent = Math.max(
+          extent,
+          point(v, view.unit).distanceTo(center) + globe.scale.x,
+        );
+    }
     labels = Object.entries(view.labels).map(([id, angle]) => {
       const node = button(
         missions[id].name,
@@ -237,6 +251,7 @@ export function mount(ctx) {
       dots.append(node);
       const leader = element(dots, 'leader');
       const points = trajectory(id).map((v) => point(v, view.unit));
+      for (const p of points) extent = Math.max(extent, p.distanceTo(center));
       const line = new T.Line(
         new T.BufferGeometry().setFromPoints(points),
         new T.LineBasicMaterial({ transparent: true, depthWrite: false }),
@@ -354,6 +369,8 @@ export function mount(ctx) {
       bottom: (cy - h) / scale,
     });
     camera.updateProjectionMatrix();
+    // Leave space for the 5.5 px selected marker and antialiasing.
+    setRenderArea(renderer, w, h, cx, cy, scale * extent + 8);
     sky.style.cssText = `left:${cx}px;top:${cy}px;width:${scale * 2 * (place === 'geo' ? globe.scale.x : 1)}px`;
     sky.hidden = place === 'l2';
     emphasize(selected);
@@ -372,8 +389,8 @@ export function mount(ctx) {
       );
       item.x = side * dx;
       item.y = Math.sign(Math.sin(angle)) * dy;
-      node.style.left = cx + item.x + 'px';
-      node.style.top = cy + item.y + 'px';
+      node.style.left = item.leader.style.left = cx + item.x + 'px';
+      node.style.top = item.leader.style.top = cy + item.y + 'px';
     }
   }
 
@@ -402,28 +419,28 @@ export function mount(ctx) {
       }
     }
     const { style } = item.leader;
-    style.left = cx + item.x + 'px';
-    style.top = cy + item.y + 'px';
     style.width = Math.sqrt(nearest) + 'px';
     style.transform = `rotate(${Math.atan2(dy, dx)}rad)`;
   }
 
   function forecast(day) {
-    globe.position.copy(point(atDay('earth', day), view.unit));
+    point(atDay('earth', day), view.unit, globe.position);
     const path = axis.geometry.attributes.position;
     path.setXYZ(0, globe.position.x, globe.position.y, globe.position.z);
     path.needsUpdate = true;
     const lengths = axis.geometry.attributes.lineDistance;
     lengths.setX(1, globe.position.length());
     lengths.needsUpdate = true;
-    const earthCenter = globe.position
-      .clone()
+    const earthCenter = projected
+      .copy(globe.position)
       .applyQuaternion(frame.quaternion)
       .add(frame.position);
     earthTag.style.left = cx + scale * earthCenter.x + 'px';
     earthTag.style.top = cy - scale * earthCenter.y + 'px';
-    l2Tag.style.left = cx + scale * frame.position.x + 'px';
-    l2Tag.style.top = cy - scale * frame.position.y + 'px';
+    if (linksDirty) {
+      l2Tag.style.left = cx + scale * frame.position.x + 'px';
+      l2Tag.style.top = cy - scale * frame.position.y + 'px';
+    }
     const index = Math.floor(day);
     if (index !== lastDay) {
       lastDay = index;
@@ -451,19 +468,24 @@ export function mount(ctx) {
     draw() {
       const t = clocks[place];
       const l2 = place === 'l2';
-      frame.rotation.set(pose.pitch, pose.yaw, l2 ? 0 : 0.14, 'ZXY');
-      // Rotate around a point between Earth and L2 to keep both in frame.
-      frame.position.set(l2 ? 0.42 : 0, 0, 0).applyQuaternion(frame.quaternion);
+      if (linksDirty) {
+        frame.rotation.set(pose.pitch, pose.yaw, l2 ? 0 : 0.14, 'ZXY');
+        // Rotate around a point between Earth and L2 to keep both in frame.
+        frame.position
+          .set(l2 ? l2Offset : 0, 0, 0)
+          .applyQuaternion(frame.quaternion);
+      }
       // GEO follows Earth. Rotate the inertial planes and spacecraft together
       // to keep the two GOES satellites fixed above their operating longitudes.
       tracks.rotation.y = place === 'geo' ? (-tau * t) / earth.rotation : 0;
       globe.rotation.y = place === 'earth' ? (tau * t) / earth.rotation : 0;
-      lunar.rotation.y = (tau * t) / moon.rotation;
+      if (lunar.visible) lunar.rotation.y = (tau * t) / moon.rotation;
       if (l2) forecast(t);
       for (const item of labels) {
         const v = l2 ? atDay(item.key, t) : position(orbits[item.key], t);
-        item.marker.position.copy(point(v, view.unit));
-        if (linksDirty || place === 'geo') link(item);
+        point(v, view.unit, item.marker.position);
+        // The two GOES slots are stationary in the Earth-fixed view.
+        if (linksDirty || item.key === 'tdrs13') link(item);
       }
       linksDirty = false;
       renderer.render(world, camera);
@@ -474,6 +496,9 @@ export function mount(ctx) {
       return true;
     },
     snapshot: () => ({ place, selected, clocks, poses }),
-    dispose: () => disposeTree(world),
+    dispose() {
+      canvas.style.padding = '';
+      disposeTree(world);
+    },
   };
 }
