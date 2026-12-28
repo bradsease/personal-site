@@ -1,4 +1,6 @@
-import { THREE } from '../../shared/three.js';
+import { svg, button, updateRangeFill } from '../../shared/controls.js';
+import { bindCanvas } from '../../shared/canvas.js';
+import { THREE, disposeTree } from '../../shared/three.js';
 import {
   TARGETS,
   createModel,
@@ -25,93 +27,42 @@ const icons = {
   fault:
     '<path class="gnc-fault-triangle" d="M12 3 22 21H2Z"/><path class="gnc-fault-bang" stroke-width="2.2" d="M12 9v5m0 3v.1"/>',
 };
-const svg = (name) =>
-  `<svg viewBox="0 0 24 24" aria-hidden="true" width="24" height="24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">${icons[name]}</svg>`;
 
-export function mount({
-  canvas,
-  renderer,
-  controls,
-  signal,
-  state,
-  invalidate = () => {},
-  announce = () => {},
-  paused = false,
-}) {
-  const model = createModel(state);
-  const scene = new THREE.Scene();
-  const camera = new THREE.PerspectiveCamera(43, 1, 0.1, 5000);
-  const resources = new Set();
-  const disposers = [];
-  let disposed = false,
-    isPaused = Boolean(paused),
-    width = 1,
-    height = 1,
-    cameraDistance = 11.1;
-  const turn = Math.PI * 2,
-    pitchLimit = (80 * Math.PI) / 180;
-  const wrap = (angle) =>
-    angle >= 0 && angle < turn ? angle : ((angle % turn) + turn) % turn;
-  const clampPitch = (angle) =>
-    Math.max(-pitchLimit, Math.min(pitchLimit, angle));
-  const view = {
-    yaw: Number.isFinite(state?.view?.yaw) ? wrap(state.view.yaw) : 0,
-    pitch: Number.isFinite(state?.view?.pitch)
-      ? clampPitch(state.view.pitch)
-      : 0,
-  };
-  let viewRevision = 0,
-    renderedView = -1,
-    renderedDistance = NaN;
-  let indicatorBottom = 1;
-  let drag = null,
-    lastTap = null;
-  const canvasState = {
-    label: canvas.getAttribute('aria-label'),
-    tabindex: canvas.getAttribute('tabindex'),
-    cursor: canvas.style.cursor,
-    touchAction: canvas.style.touchAction,
-  };
-  const own = (value) => {
-    resources.add(value);
-    return value;
-  };
-  const material = (color, extra = {}) =>
-    own(
-      new THREE.MeshPhongMaterial({
-        color,
-        flatShading: true,
-        shininess: 20,
-        ...extra,
-      }),
-    );
-  const lineMaterial = (color, opacity = 1) =>
-    own(
-      new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity }),
-    );
-  const vector = (values) => new THREE.Vector3(...values);
-  const line = (points, mat, parent = scene) => {
-    const geometry = own(
-      new THREE.BufferGeometry().setFromPoints(points.map(vector)),
-    );
-    const object = new THREE.Line(geometry, mat);
-    parent.add(object);
-    return object;
-  };
-  const box = (size, position, mat, parent, edges = true) => {
-    const geometry = own(new THREE.BoxGeometry(...size));
-    const object = new THREE.Mesh(geometry, mat);
-    object.position.set(...position);
-    parent.add(object);
-    if (edges)
-      object.add(
+const turn = Math.PI * 2;
+const hardwareScale = 1.16;
+const earthDistanceScale = 16;
+const material = (color, extra = {}) =>
+  new THREE.MeshPhongMaterial({
+    color,
+    flatShading: true,
+    shininess: 20,
+    ...extra,
+  });
+const lineMaterial = (color, opacity = 1) =>
+  new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity });
+const vector = (values) => new THREE.Vector3(...values);
+const line = (parent, mat, points) => {
+  const geometry = new THREE.BufferGeometry().setFromPoints(points.map(vector));
+  const object = new THREE.Line(geometry, mat);
+  parent.add(object);
+  return object;
+};
+function createSpacecraft(scene) {
+  function part(geometry, mat, position, edgeAngle = 1) {
+    const mesh = new THREE.Mesh(geometry, mat);
+    mesh.position.set(...position);
+    vehicle.add(mesh);
+    if (edgeAngle)
+      mesh.add(
         new THREE.LineSegments(
-          own(new THREE.EdgesGeometry(geometry)),
+          new THREE.EdgesGeometry(geometry, edgeAngle),
           paleEdges,
         ),
       );
-    return object;
-  };
+    return mesh;
+  }
+  const box = (size, position, mat, edges) =>
+    part(new THREE.BoxGeometry(...size), mat, position, edges);
   const paleEdges = lineMaterial(C.pale, 0.55);
   const panelGrid = lineMaterial(0xadb9e9, 0.4);
   const busMaterial = material(0xb7c2df);
@@ -145,34 +96,24 @@ export function mount({
   ])
     busShape.lineTo(x, y);
   busShape.closePath();
-  const busGeometry = own(
-    new THREE.ExtrudeGeometry(busShape, {
-      depth: 0.86,
-      bevelEnabled: true,
-      bevelThickness: 0.045,
-      bevelSize: 0.035,
-      bevelSegments: 1,
-      steps: 1,
-    }),
-  );
+  const busGeometry = new THREE.ExtrudeGeometry(busShape, {
+    depth: 0.86,
+    bevelEnabled: true,
+    bevelThickness: 0.045,
+    bevelSize: 0.035,
+    bevelSegments: 1,
+    steps: 1,
+  });
   busGeometry.translate(0, 0, -0.43);
-  const bus = new THREE.Mesh(busGeometry, busMaterial);
-  bus.add(
-    new THREE.LineSegments(
-      own(new THREE.EdgesGeometry(busGeometry, 25)),
-      paleEdges,
-    ),
-  );
-  vehicle.add(bus);
-  box([1.15, 0.17, 1.01], [0, -0.18, 0], goldMaterial, vehicle);
-  box([0.4, 0.3, 0.45], [-0.22, 0.75, -0.05], metalMaterial, vehicle);
-  box([0.43, 0.49, 0.035], [-0.24, 0.25, 0.49], metalMaterial, vehicle);
+  part(busGeometry, busMaterial, [0, 0, 0], 25);
+  box([1.15, 0.17, 1.01], [0, -0.18, 0], goldMaterial);
+  box([0.4, 0.3, 0.45], [-0.22, 0.75, -0.05], metalMaterial);
+  box([0.43, 0.49, 0.035], [-0.24, 0.25, 0.49], metalMaterial);
   for (let i = 0; i < 7; i++)
     box(
       [0.31, 0.018, 0.02],
       [-0.24, 0.43 - i * 0.055, 0.517],
       darkMaterial,
-      vehicle,
       false,
     );
   const foilMaterial = material(0xf0cda0);
@@ -181,51 +122,35 @@ export function mount({
       [0.018, 0.15, 0.014],
       [-0.53 + i * 0.118, -0.18, 0.515],
       foilMaterial,
-      vehicle,
       false,
     );
   for (const side of [-1, 1]) {
-    box(
-      [0.018, 0.71, 0.6],
-      [side * 0.584, 0.15, 0],
-      metalMaterial,
-      vehicle,
-      false,
-    );
+    box([0.018, 0.71, 0.6], [side * 0.584, 0.15, 0], metalMaterial, false);
     for (let i = 0; i < 9; i++)
       box(
         [0.02, 0.025, 0.52],
         [side * 0.598, -0.09 + i * 0.065, 0],
         darkMaterial,
-        vehicle,
         false,
       );
   }
-  const boltGeometry = own(new THREE.SphereGeometry(0.026, 8, 6));
+  const boltGeometry = new THREE.SphereGeometry(0.026, 8, 6);
   for (const x of [-0.43, 0.43])
-    for (const y of [-0.47, 0.46]) {
-      const bolt = new THREE.Mesh(boltGeometry, darkMaterial);
-      bolt.position.set(x, y, 0.483);
-      vehicle.add(bolt);
-    }
-  const hardwareScale = 1.16;
+    for (const y of [-0.47, 0.46])
+      part(boltGeometry, darkMaterial, [x, y, 0.483], false);
   const bodyHardware = [...vehicle.children];
   const wingGridPoints = [];
   for (const side of [-1, 1]) {
-    box([0.5, 0.13, 0.13], [side * 0.79, 0, 0], metalMaterial, vehicle);
+    box([0.5, 0.13, 0.13], [side * 0.79, 0, 0], metalMaterial);
     for (const x of [0.65, 0.81, 0.96])
-      box([0.035, 0.22, 0.21], [side * x, 0, 0], darkMaterial, vehicle);
-    line(
-      [
-        [side * 0.6, -0.4, 0],
-        [side * 1.01, -0.08, 0],
-      ],
-      paleEdges,
-      vehicle,
-    );
+      box([0.035, 0.22, 0.21], [side * x, 0, 0], darkMaterial);
+    line(vehicle, paleEdges, [
+      [side * 0.6, -0.4, 0],
+      [side * 1.01, -0.08, 0],
+    ]);
     for (let segment = 0; segment < 3; segment++) {
       const x = side * (1.36 + segment * 0.75);
-      box([0.72, 1.48, 0.055], [x, 0, 0], panelMaterial, vehicle);
+      box([0.72, 1.48, 0.055], [x, 0, 0], panelMaterial);
       // Grid on both faces: the far wing can be hidden by the bus.
       for (const z of [-0.03, 0.03]) {
         for (let i = 1; i < 7; i++)
@@ -244,26 +169,19 @@ export function mount({
   // One cached draw call for all fine cell lines rather than hundreds on phones.
   vehicle.add(
     new THREE.LineSegments(
-      own(new THREE.BufferGeometry().setFromPoints(wingGridPoints.map(vector))),
+      new THREE.BufferGeometry().setFromPoints(wingGridPoints.map(vector)),
       panelGrid,
     ),
   );
   function cylinder(radius, length, position, mat) {
-    const geometry = own(
+    const mesh = part(
       new THREE.CylinderGeometry(radius, radius, length, 24),
+      mat,
+      position,
+      20,
     );
-    const mesh = new THREE.Mesh(geometry, mat);
     mesh.rotation.x = Math.PI / 2;
-    mesh.position.set(...position);
-    vehicle.add(mesh);
     bodyHardware.push(mesh);
-    mesh.add(
-      new THREE.LineSegments(
-        own(new THREE.EdgesGeometry(geometry, 20)),
-        paleEdges,
-      ),
-    );
-    return mesh;
   }
   cylinder(0.37, 0.6, [0, 0, 0.68], metalMaterial);
   for (const z of [0.49, 0.64, 0.79, 0.94])
@@ -279,37 +197,28 @@ export function mount({
   );
   cylinder(0.1, 0.09, [0.28, 0.31, 0.49], busMaterial);
   cylinder(0.065, 0.012, [0.28, 0.31, 0.544], darkMaterial);
+  const tip = [0.27, 1.25, -0.1];
   bodyHardware.push(
-    line(
-      [
-        [0.27, 0.6, -0.1],
-        [0.27, 1.25, -0.1],
-      ],
-      paleEdges,
-      vehicle,
-    ),
+    line(vehicle, paleEdges, [[0.27, 0.6, -0.1], tip]),
+    part(new THREE.SphereGeometry(0.035, 8, 6), busMaterial, tip, false),
   );
-  const antenna = new THREE.Mesh(
-    own(new THREE.SphereGeometry(0.035, 8, 6)),
-    busMaterial,
-  );
-  antenna.position.set(0.27, 1.25, -0.1);
-  vehicle.add(antenna);
-  bodyHardware.push(antenna);
   for (const object of bodyHardware) {
     object.position.multiplyScalar(hardwareScale);
     object.scale.multiplyScalar(hardwareScale);
   }
 
+  return vehicle;
+}
+
+function createEarth(scene) {
   const earth = new THREE.Group();
   earth.name = 'gnc-earth';
   const earthRadius = 63.5;
-  const earthDistanceScale = 16;
   earth.scale.setScalar(earthDistanceScale);
   earth.position.set(14 * earthDistanceScale, -65 * earthDistanceScale, 0);
   earth.rotation.set(-0.8, 0, -0.18);
   scene.add(earth);
-  const earthGeometry = own(new THREE.SphereGeometry(earthRadius, 256, 128));
+  const earthGeometry = new THREE.SphereGeometry(earthRadius, 256, 128);
   earth.add(
     new THREE.Mesh(
       earthGeometry,
@@ -323,52 +232,52 @@ export function mount({
   const earthGrid = lineMaterial(0x8290cf, 0.16);
   const gridPoints = [],
     gridRadius = earthRadius + 0.012;
-  const addGrid = (points) => {
-    for (let i = 1; i < points.length; i++)
-      gridPoints.push(vector(points[i - 1]), vector(points[i]));
-  };
-  for (let latitude = -84; latitude <= 84; latitude += 4) {
-    const phi = (latitude * Math.PI) / 180,
-      points = [];
-    for (let i = 0; i <= 384; i++) {
-      const t = (i / 384) * Math.PI * 2;
-      points.push([
-        gridRadius * Math.cos(phi) * Math.cos(t),
-        gridRadius * Math.sin(phi),
-        gridRadius * Math.cos(phi) * Math.sin(t),
-      ]);
+  function addGrid(point) {
+    let previous = point(0);
+    for (let i = 1; i <= 384; i++) {
+      const next = point((i / 384) * turn);
+      gridPoints.push(previous, next);
+      previous = next;
     }
-    addGrid(points);
+  }
+  for (let latitude = -84; latitude <= 84; latitude += 4) {
+    const phi = (latitude * Math.PI) / 180;
+    const r = gridRadius * Math.cos(phi);
+    addGrid(
+      (t) =>
+        new THREE.Vector3(
+          r * Math.cos(t),
+          gridRadius * Math.sin(phi),
+          r * Math.sin(t),
+        ),
+    );
   }
   for (let longitude = 0; longitude < 180; longitude += 4) {
-    const lambda = (longitude * Math.PI) / 180,
-      points = [];
-    for (let i = 0; i <= 384; i++) {
-      const t = (i / 384) * Math.PI * 2;
-      points.push([
-        gridRadius * Math.cos(t) * Math.cos(lambda),
-        gridRadius * Math.sin(t),
-        gridRadius * Math.cos(t) * Math.sin(lambda),
-      ]);
-    }
-    addGrid(points);
+    const lambda = (longitude * Math.PI) / 180;
+    addGrid(
+      (t) =>
+        new THREE.Vector3(
+          gridRadius * Math.cos(t) * Math.cos(lambda),
+          gridRadius * Math.sin(t),
+          gridRadius * Math.cos(t) * Math.sin(lambda),
+        ),
+    );
   }
   earth.add(
     new THREE.LineSegments(
-      own(new THREE.BufferGeometry().setFromPoints(gridPoints)),
+      new THREE.BufferGeometry().setFromPoints(gridPoints),
       earthGrid,
     ),
   );
-  const atmosphere = own(
-    new THREE.ShaderMaterial({
-      uniforms: {
-        color: { value: new THREE.Color(C.focus) },
-        radius: { value: earthRadius * earthDistanceScale },
-        distanceScale: { value: earthDistanceScale },
-      },
-      vertexShader:
-        'varying vec3 p; varying vec3 center; void main(){ vec4 v=modelViewMatrix*vec4(position,1.); p=v.xyz; center=(modelViewMatrix*vec4(0.,0.,0.,1.)).xyz; gl_Position=projectionMatrix*v; }',
-      fragmentShader: `uniform vec3 color; uniform float radius; uniform float distanceScale; varying vec3 p; varying vec3 center;
+  const atmosphere = new THREE.ShaderMaterial({
+    uniforms: {
+      color: { value: new THREE.Color(C.focus) },
+      radius: { value: earthRadius * earthDistanceScale },
+      distanceScale: { value: earthDistanceScale },
+    },
+    vertexShader:
+      'varying vec3 p; varying vec3 center; void main(){ vec4 v=modelViewMatrix*vec4(position,1.); p=v.xyz; center=(modelViewMatrix*vec4(0.,0.,0.,1.)).xyz; gl_Position=projectionMatrix*v; }',
+    fragmentShader: `uniform vec3 color; uniform float radius; uniform float distanceScale; varying vec3 p; varying vec3 center;
       void main(){ float edge=length(cross(normalize(p),center))-radius;
         edge/=distanceScale;
         float a=.8*exp(-pow(edge/.075,2.))+.34*exp(-pow(edge/.38,2.));
@@ -376,15 +285,18 @@ export function mount({
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`,
-      transparent: true,
-      depthWrite: false,
-    }),
-  );
+    transparent: true,
+    depthWrite: false,
+  });
   const halo = new THREE.Mesh(earthGeometry, atmosphere);
   halo.name = 'gnc-atmosphere';
   halo.scale.setScalar(1.022);
   earth.add(halo);
 
+  return earth;
+}
+
+function addStars(scene) {
   // Deterministic, local star geometry; no texture or remote data.
   let seed = 7349;
   const random = () => {
@@ -402,67 +314,50 @@ export function mount({
       3500 * radius * Math.sin(longitude),
     );
   }
-  const starGeometry = own(new THREE.BufferGeometry());
+  const starGeometry = new THREE.BufferGeometry();
   starGeometry.setAttribute(
     'position',
     new THREE.Float32BufferAttribute(stars, 3),
   );
   const starField = new THREE.Points(
     starGeometry,
-    own(
-      new THREE.PointsMaterial({
-        color: C.pale,
-        size: 2.4,
-        transparent: true,
-        opacity: 0.6,
-        sizeAttenuation: true,
-      }),
-    ),
+    new THREE.PointsMaterial({
+      color: C.pale,
+      size: 2.4,
+      transparent: true,
+      opacity: 0.6,
+      sizeAttenuation: true,
+    }),
   );
   starField.name = 'gnc-stars';
   scene.add(starField);
+}
 
-  const commandMaterial = own(
-    new THREE.LineDashedMaterial({
-      color: C.amber,
-      dashSize: 0.065,
-      gapSize: 0.09,
-      transparent: true,
-      opacity: 0.75,
-    }),
-  );
-  const command = line(
-    [
-      [0, 0, 0],
-      [0, 0, 1],
-    ],
-    commandMaterial,
-  );
+function createGuides(scene, camera, model, indicatorDistance) {
+  const commandMaterial = new THREE.LineDashedMaterial({
+    color: C.amber,
+    dashSize: 0.065,
+    gapSize: 0.09,
+    transparent: true,
+    opacity: 0.75,
+  });
+  const forward = [0, 0, 1];
+  const command = line(scene, commandMaterial, [[0, 0, 0], forward]);
   command.name = 'gnc-command';
-  const commandDistances = new THREE.Float32BufferAttribute([0, 1], 1);
-  command.geometry.setAttribute('lineDistance', commandDistances);
-  let renderedTarget = -1;
-  const beam = line(
-    [
-      [0, 0, 1],
-      [0, 0, 4.6],
-    ],
-    lineMaterial(C.focus, 0.9),
-  );
+  command.computeLineDistances();
+  const beam = line(scene, lineMaterial(C.focus, 0.9), [forward, [0, 0, 4.6]]);
   beam.name = 'gnc-beam';
   const beamGlow = new THREE.Mesh(
-    own(new THREE.CylinderGeometry(0.065, 0.015, 1, 12, 1, true)),
-    own(
-      new THREE.ShaderMaterial({
-        vertexShader:
-          'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
-        fragmentShader:
-          'varying vec2 v; void main(){ float a=pow(sin(v.x*3.14159265),2.)*.085*sin(v.y*3.14159265); gl_FragColor=vec4(.65,.69,1.,a); }',
-        transparent: true,
-        depthWrite: false,
-        side: THREE.DoubleSide,
-      }),
-    ),
+    new THREE.CylinderGeometry(0.065, 0.015, 1, 12, 1, true),
+    new THREE.ShaderMaterial({
+      vertexShader:
+        'varying vec2 v; void main(){ v=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }',
+      fragmentShader:
+        'varying vec2 v; void main(){ float a=pow(sin(v.x*3.14159265),2.)*.085*sin(v.y*3.14159265); gl_FragColor=vec4(.65,.69,1.,a); }',
+      transparent: true,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+    }),
   );
   scene.add(beamGlow);
   const reticle = new THREE.Group();
@@ -474,80 +369,43 @@ export function mount({
   reticleMaterial.transparent = true;
   reticleMaterial.depthTest = false;
   reticleMaterial.depthWrite = false;
-  const circlePoints = [];
-  for (let i = 0; i <= 64; i++)
-    circlePoints.push([
-      Math.cos((i / 64) * Math.PI * 2) * 0.19,
-      Math.sin((i / 64) * Math.PI * 2) * 0.19,
-      0,
-    ]);
-  line(circlePoints, reticleMaterial, reticle);
-  for (const sign of [-1, 1]) {
-    line(
-      [
-        [sign * 0.13, 0, 0],
-        [sign * 0.29, 0, 0],
-      ],
-      reticleMaterial,
-      reticle,
-    );
-    line(
-      [
-        [0, sign * 0.13, 0],
-        [0, sign * 0.29, 0],
-      ],
-      reticleMaterial,
-      reticle,
-    );
+  function circle(parent, mat, radius, segments) {
+    const points = Array.from({ length: segments + 1 }, (_, i) => {
+      const angle = (i / segments) * turn;
+      return [Math.cos(angle) * radius, Math.sin(angle) * radius, 0];
+    });
+    return line(parent, mat, points);
   }
-  const lockMark = line(
-    [
-      [-0.09, 0, 0],
-      [-0.02, -0.07, 0],
-      [0.11, 0.09, 0],
-    ],
-    reticleMaterial,
-    reticle,
-  );
+  const cue = (a, b) => line(reticle, reticleMaterial, [a, b]);
+  circle(reticle, reticleMaterial, 0.19, 64);
+  for (const sign of [-1, 1]) {
+    cue([sign * 0.13, 0, 0], [sign * 0.29, 0, 0]);
+    cue([0, sign * 0.13, 0], [0, sign * 0.29, 0]);
+  }
+  const lockMark = line(reticle, reticleMaterial, [
+    [-0.09, 0, 0],
+    [-0.02, -0.07, 0],
+    [0.11, 0.09, 0],
+  ]);
   const targetSymbol = new THREE.Group();
   reticle.add(targetSymbol);
-  const sunSymbol = line(
-    Array.from({ length: 33 }, (_, i) => [
-      Math.cos((i / 32) * Math.PI * 2) * 0.07,
-      Math.sin((i / 32) * Math.PI * 2) * 0.07,
-      0,
-    ]),
-    reticleMaterial,
-    targetSymbol,
-  );
-  const starSymbol = line(
-    [
-      [0, 0.1, 0],
-      [0.025, 0.025, 0],
-      [0.1, 0, 0],
-      [0.025, -0.025, 0],
-      [0, -0.1, 0],
-      [-0.025, -0.025, 0],
-      [-0.1, 0, 0],
-      [-0.025, 0.025, 0],
-      [0, 0.1, 0],
-    ],
-    reticleMaterial,
-    targetSymbol,
-  );
+  const sunSymbol = circle(targetSymbol, reticleMaterial, 0.07, 32);
+  const starSymbol = line(targetSymbol, reticleMaterial, [
+    [0, 0.1, 0],
+    [0.025, 0.025, 0],
+    [0.1, 0, 0],
+    [0.025, -0.025, 0],
+    [0, -0.1, 0],
+    [-0.025, -0.025, 0],
+    [-0.1, 0, 0],
+    [-0.025, 0.025, 0],
+    [0, 0.1, 0],
+  ]);
   const dial = new THREE.Group();
   dial.name = 'gnc-dial';
   scene.add(dial);
   const dialMaterial = lineMaterial(C.focus, 0.18);
-  line(
-    Array.from({ length: 97 }, (_, i) => [
-      Math.cos((i / 96) * Math.PI * 2) * 1.85,
-      Math.sin((i / 96) * Math.PI * 2) * 1.85,
-      0,
-    ]),
-    dialMaterial,
-    dial,
-  );
+  circle(dial, dialMaterial, 1.85, 96);
   const tickPoints = [];
   for (let i = 0; i < 72; i++) {
     const angle = (i / 72) * Math.PI * 2;
@@ -562,26 +420,76 @@ export function mount({
   }
   dial.add(
     new THREE.LineSegments(
-      own(new THREE.BufferGeometry().setFromPoints(tickPoints)),
+      new THREE.BufferGeometry().setFromPoints(tickPoints),
       dialMaterial,
     ),
   );
 
+  const up = new THREE.Vector3(0, 1, 0);
+  const direction = new THREE.Vector3();
+  beamGlow.scale.set(1, 3.5, 1);
+  const { position, lineDistance } = command.geometry.attributes;
+  let renderedTarget = -1,
+    renderedDistance = NaN;
+  function aim(distance) {
+    if (
+      renderedTarget === model.target &&
+      Math.abs(distance - renderedDistance) <= 1e-9
+    )
+      return;
+    reticle.position
+      .fromArray(TARGETS[model.target].direction)
+      .multiplyScalar(distance);
+    const { x, y, z } = reticle.position;
+    position.setXYZ(1, x, y, z);
+    position.needsUpdate = true;
+    lineDistance.setX(1, distance);
+    lineDistance.needsUpdate = true;
+    command.geometry.computeBoundingSphere();
+    renderedTarget = model.target;
+    renderedDistance = distance;
+  }
+  return function update(viewChanged) {
+    if (viewChanged || renderedTarget !== model.target)
+      aim(indicatorDistance());
+    // The physical boresight and command are both world-space geometry and
+    // pass through exactly the same PerspectiveCamera and depth buffer.
+    const origin = rotate(model.attitude, [0, 0, 1.085 * hardwareScale]);
+    direction.fromArray(rotate(model.attitude, forward));
+    const points = beam.geometry.attributes.position;
+    points.setXYZ(0, ...origin);
+    beamGlow.position.fromArray(origin).addScaledVector(direction, 1.75);
+    beamGlow.quaternion.setFromUnitVectors(up, direction);
+    const end = direction.multiplyScalar(3.5);
+    points.setXYZ(1, origin[0] + end.x, origin[1] + end.y, origin[2] + end.z);
+    points.needsUpdate = true;
+    beam.geometry.computeBoundingSphere();
+    reticle.quaternion.copy(camera.quaternion);
+    dial.quaternion.copy(camera.quaternion);
+    dial.position.copy(camera.position).normalize().multiplyScalar(-1);
+    reticleMaterial.color.setHex(model.locked ? C.focus : C.amber);
+    lockMark.visible = model.locked;
+    targetSymbol.visible = !model.locked;
+    sunSymbol.visible = model.target !== 2;
+    starSymbol.visible = model.target === 2;
+  };
+}
+
+function createToolbar(controls, model, binding, announce, invalidate) {
+  const { listen, signal } = binding;
   const style = document.createElement('style');
   style.textContent = `
-    .gnc-targets{display:inline-flex;gap:2px}
-    .gnc-setting{display:inline-flex;align-items:center;gap:9px;min-height:44px;padding:0 8px}
-    .gnc-setting input{width:96px;min-height:44px;accent-color:#a6afff;touch-action:pan-x}
-    .gnc-setting svg{flex-shrink:0}
+    .gnc-setting{padding:0 8px}
+    .gnc-setting input{min-height:44px}
     #scene-controls .gnc-fault[data-fault="true"] .gnc-fault-triangle{fill:#ff8b91;stroke:#ff8b91}
     #scene-controls .gnc-fault[data-fault="true"] .gnc-fault-bang{stroke:#12172b}
     @media(max-width:600px){
       .gnc-settings{flex-basis:100%;justify-content:center}
-      .gnc-setting{padding:0 5px;gap:6px}
-      .gnc-setting input{width:86px}
+      .gnc-setting{padding:0 5px}
       #scene-controls .gnc-fault{padding:0 4px;margin:0 4px;gap:8px}
       #scene-controls .gnc-fault input{width:80px}
     }
+    @media(max-width:540px){#scene-controls.gnc{width:294px}}
     @media(min-width:540px) and (max-width:680px) and (orientation:landscape){
       #scene-controls.gnc{width:max-content;flex-wrap:nowrap;gap:4px}
       #scene-controls.gnc .control-group{flex-wrap:nowrap;gap:2px}
@@ -595,110 +503,138 @@ export function mount({
   targetControls.setAttribute('role', 'group');
   targetControls.setAttribute('aria-label', 'Pointing target');
   controls.append(targetControls);
-  const listen = (element, event, handler) => {
-    element.addEventListener(event, handler);
-    disposers.push(() => element.removeEventListener(event, handler));
-  };
-  const buttons = TARGETS.map((target, index) => {
-    const button = document.createElement('button');
-    button.type = 'button';
-    button.setAttribute('aria-label', `${target.name} pointing`);
-    button.title = `${target.name} pointing`;
-    button.style.minWidth = '44px';
-    button.style.minHeight = '44px';
-    button.innerHTML = svg(target.id);
-    targetControls.append(button);
-    listen(button, 'click', () => {
-      selectTarget(model, index);
-      syncControls();
-      announce(`${target.name} pointing`);
-      invalidate();
-    });
-    return button;
+  const buttons = TARGETS.map(({ name, id }, index) => {
+    const label = name + ' pointing';
+    const target = button(
+      label,
+      svg(icons[id]),
+      () => {
+        selectTarget(model, index);
+        syncControls();
+        announce(label);
+        invalidate();
+      },
+      signal,
+    );
+    target.style.minWidth = target.style.minHeight = '44px';
+    targetControls.append(target);
+    return target;
   });
-  // DOM/focus order matches both layouts: targets, fault, gain, damping.
-  // The compact first row holds targets + fault; the other two ranges wrap.
-  const faultLabel = document.createElement('label');
-  faultLabel.className = 'gnc-setting gnc-fault';
-  faultLabel.innerHTML = svg('fault');
-  const faultInput = document.createElement('input');
-  faultInput.type = 'range';
-  faultInput.min = '0';
-  faultInput.max = '100';
-  faultInput.step = '1';
-  faultInput.value = String(model.yEffectiveness);
-  const faultName = 'Y-axis actuator fault — remaining control';
-  faultInput.setAttribute('aria-label', faultName);
-  function syncFault() {
-    const remaining = model.yEffectiveness;
-    const condition =
-      remaining === 100
-        ? 'normal'
-        : remaining === 0
-          ? 'total loss'
-          : 'partial failure';
-    const description = `${remaining}% remaining control — ${condition}`;
-    faultLabel.setAttribute('data-fault', String(remaining < 100));
-    faultLabel.title = `${faultName}: ${description}`;
-    faultInput.title = faultLabel.title;
-    faultInput.setAttribute('aria-valuetext', description);
-    faultInput.style.setProperty('--v', `${remaining}%`);
-  }
-  syncFault();
-  listen(faultInput, 'input', () => {
-    model.yEffectiveness = Number(faultInput.value);
-    syncFault();
-    invalidate();
-  });
-  listen(faultInput, 'change', () =>
-    announce(`Y-axis actuator: ${faultInput.getAttribute('aria-valuetext')}`),
-  );
-  faultLabel.append(faultInput);
-  controls.append(faultLabel);
-  const settings = document.createElement('div');
-  settings.className = 'gnc-settings control-group';
-  controls.append(settings);
-  for (const [key, name] of [
-    ['gain', 'Response strength'],
-    ['damping', 'Damping'],
-  ]) {
+  function setting(parent, key, name, glyph = key) {
     const label = document.createElement('label');
     label.className = 'gnc-setting';
     label.title = name;
-    label.innerHTML = svg(key);
+    label.innerHTML = svg(icons[glyph]);
     const input = document.createElement('input');
-    input.type = 'range';
-    input.min = '0';
-    input.max = '100';
-    input.step = '1';
-    input.value = String(model[key]);
+    Object.assign(input, {
+      type: 'range',
+      min: '0',
+      max: '100',
+      step: '1',
+      value: String(model[key]),
+    });
     input.setAttribute('aria-label', name);
-    const valueText = () => {
-      input.setAttribute('aria-valuetext', `${Math.round(model[key])} percent`);
-      input.style.setProperty('--v', `${model[key]}%`);
-    };
-    valueText();
+    function sync() {
+      const value = model[key];
+      let text = Math.round(value) + ' percent';
+      if (glyph === 'fault') {
+        const condition =
+          value === 100
+            ? 'normal'
+            : value === 0
+              ? 'total loss'
+              : 'partial failure';
+        text = `${value}% remaining control — ${condition}`;
+        label.setAttribute('data-fault', String(value < 100));
+        input.title = label.title = `${name}: ${text}`;
+      }
+      input.setAttribute('aria-valuetext', text);
+      updateRangeFill(input);
+    }
+    sync();
     listen(input, 'input', () => {
       model[key] = Number(input.value);
-      valueText();
+      sync();
       invalidate();
     });
     label.append(input);
-    settings.append(label);
+    parent.append(label);
+    return { label, input };
   }
+  // Match the keyboard order in both the wide and the wrapped toolbar.
+  const fault = setting(
+    controls,
+    'yEffectiveness',
+    'Y-axis actuator fault — remaining control',
+    'fault',
+  );
+  fault.label.className += ' gnc-fault';
+  listen(fault.input, 'change', () =>
+    announce(`Y-axis actuator: ${fault.input.getAttribute('aria-valuetext')}`),
+  );
+  const settings = document.createElement('div');
+  settings.className = 'gnc-settings control-group';
+  controls.append(settings);
+  setting(settings, 'gain', 'Response strength');
+  setting(settings, 'damping', 'Damping');
   function syncControls() {
     buttons.forEach((button, index) =>
       button.setAttribute('aria-pressed', String(model.target === index)),
     );
   }
   syncControls();
-  canvas.setAttribute(
-    'aria-label',
+  return syncControls;
+}
+
+export function mount({
+  canvas,
+  renderer,
+  controls,
+  signal,
+  state,
+  invalidate = () => {},
+  announce = () => {},
+  paused = false,
+}) {
+  const model = createModel(state);
+  const scene = new THREE.Scene();
+  const camera = new THREE.PerspectiveCamera(43, 1, 0.1, 5000);
+  let isPaused = Boolean(paused),
+    width = 1,
+    height = 1,
+    cameraDistance = 11.1;
+  const pitchLimit = (80 * Math.PI) / 180;
+  const wrap = (angle) =>
+    angle >= 0 && angle < turn ? angle : ((angle % turn) + turn) % turn;
+  const clampPitch = (angle) =>
+    Math.max(-pitchLimit, Math.min(pitchLimit, angle));
+  const view = {
+    yaw: Number.isFinite(state?.view?.yaw) ? wrap(state.view.yaw) : 0,
+    pitch: Number.isFinite(state?.view?.pitch)
+      ? clampPitch(state.view.pitch)
+      : 0,
+  };
+  let viewChanged = true;
+  let indicatorBottom = 1;
+  let drag = null,
+    lastTap = null;
+  const vehicle = createSpacecraft(scene);
+  const earth = createEarth(scene);
+  addStars(scene);
+  const updateGuides = createGuides(scene, camera, model, indicatorDistance);
+  const binding = bindCanvas(
+    canvas,
     'Three-dimensional spacecraft pointing. Drag or use arrow keys to orbit the camera. Home, double-click or double-tap restores the original view. Use the Earth, Sun and star buttons to command a maneuver; adjust response strength, damping and remaining Y-axis control.',
   );
-  canvas.setAttribute('tabindex', '0');
+  const { listen } = binding;
+  const syncControls = createToolbar(
+    controls,
+    model,
+    binding,
+    announce,
+    invalidate,
+  );
   canvas.style.cursor = 'grab';
-  canvas.style.touchAction = 'none';
 
   function applyCamera() {
     const horizontal = cameraDistance * Math.cos(view.pitch);
@@ -709,7 +645,7 @@ export function mount({
     );
     camera.lookAt(0, 0, 0);
     camera.updateMatrixWorld(true);
-    viewRevision++;
+    viewChanged = true;
     invalidate();
   }
   function orbit(dx, dy) {
@@ -721,7 +657,6 @@ export function mount({
     cancelGesture();
     view.yaw = 0;
     view.pitch = 0;
-    lastTap = null;
     applyCamera();
     announce('Camera view restored');
   }
@@ -764,7 +699,6 @@ export function mount({
   }
   listen(canvas, 'pointerdown', (event) => {
     if (
-      disposed ||
       drag ||
       event.isPrimary === false ||
       (event.button != null && event.button !== 0)
@@ -842,7 +776,7 @@ export function mount({
   });
 
   function resize(w, h) {
-    if (disposed) return;
+    if (binding.signal.aborted) return;
     cancelGesture();
     width = Math.max(1, w);
     height = Math.max(1, h);
@@ -907,23 +841,16 @@ export function mount({
       camera.quaternion.clone().invert(),
     );
     const projection = camera.projectionMatrix.elements;
+    const fx = projection[0],
+      fy = projection[5];
     const xCenter = -projection[8],
       yCenter = -projection[9];
     const top = Math.min(86, height * 0.22);
-    const bottom = indicatorBottom;
     const limits = [
-      [projection[0] * direction.x, 1 - 28 / width - xCenter, projection[0]],
-      [-projection[0] * direction.x, xCenter + 1 - 28 / width, projection[0]],
-      [
-        projection[5] * direction.y,
-        1 - (2 * top) / height - yCenter,
-        projection[5],
-      ],
-      [
-        -projection[5] * direction.y,
-        yCenter - 1 + (2 * bottom) / height,
-        projection[5],
-      ],
+      [fx * direction.x, 1 - 28 / width - xCenter, fx],
+      [-fx * direction.x, xCenter + 1 - 28 / width, fx],
+      [fy * direction.y, 1 - (2 * top) / height - yCenter, fy],
+      [-fy * direction.y, yCenter - 1 + (2 * indicatorBottom) / height, fy],
     ];
     let distance = model.target === 0 ? 3.8 : 4.4;
     for (const [component, margin, focal] of limits) {
@@ -937,104 +864,38 @@ export function mount({
     return Math.max(0, distance);
   }
   function draw() {
-    if (disposed) return;
+    if (binding.signal.aborted) return;
     vehicle.quaternion.fromArray(model.attitude);
-    if (renderedTarget !== model.target || renderedView !== viewRevision) {
-      const distance = indicatorDistance();
-      if (
-        renderedTarget !== model.target ||
-        Math.abs(distance - renderedDistance) > 1e-9
-      ) {
-        const end = TARGETS[model.target].direction.map(
-          (value) => value * distance,
-        );
-        command.geometry.attributes.position.setXYZ(1, ...end);
-        command.geometry.attributes.position.needsUpdate = true;
-        commandDistances.setX(1, distance);
-        commandDistances.needsUpdate = true;
-        command.geometry.computeBoundingSphere();
-        reticle.position.set(...end);
-        renderedTarget = model.target;
-        renderedDistance = distance;
-      }
-      renderedView = viewRevision;
-    }
-    // The physical boresight and command are both world-space geometry and
-    // pass through exactly the same PerspectiveCamera and depth buffer.
-    const origin = rotate(model.attitude, [0, 0, 1.085 * hardwareScale]);
-    const boresight = rotate(model.attitude, [0, 0, 1]);
-    beam.geometry.attributes.position.setXYZ(0, ...origin);
-    beam.geometry.attributes.position.setXYZ(
-      1,
-      ...origin.map((value, i) => value + boresight[i] * 3.5),
-    );
-    beam.geometry.attributes.position.needsUpdate = true;
-    beam.geometry.computeBoundingSphere();
-    beamGlow.position.set(
-      ...origin.map((value, i) => value + boresight[i] * 1.75),
-    );
-    beamGlow.quaternion.setFromUnitVectors(
-      new THREE.Vector3(0, 1, 0),
-      vector(boresight),
-    );
-    beamGlow.scale.set(1, 3.5, 1);
-    reticle.quaternion.copy(camera.quaternion);
-    dial.quaternion.copy(camera.quaternion);
-    dial.position.copy(camera.position).normalize().multiplyScalar(-1);
-    reticleMaterial.color.setHex(model.locked ? C.focus : C.amber);
-    lockMark.visible = model.locked;
-    targetSymbol.visible = !model.locked;
-    sunSymbol.visible = model.target !== 2;
-    starSymbol.visible = model.target === 2;
+    updateGuides(viewChanged);
+    viewChanged = false;
     renderer.render(scene, camera);
   }
   function dispose() {
-    if (disposed) return;
-    disposed = true;
-    for (const remove of disposers) remove();
-    if (drag) {
-      const id = drag.id;
-      drag = null;
-      releasePointer(id);
-    }
-    lastTap = null;
-    for (const [attribute, value] of [
-      ['aria-label', canvasState.label],
-      ['tabindex', canvasState.tabindex],
-    ]) {
-      if (value == null) canvas.removeAttribute(attribute);
-      else canvas.setAttribute(attribute, value);
-    }
-    canvas.style.cursor = canvasState.cursor;
-    canvas.style.touchAction = canvasState.touchAction;
-    for (const resource of resources) resource.dispose();
-    style.remove();
-    targetControls.remove();
-    faultLabel.remove();
-    settings.remove();
-    signal?.removeEventListener('abort', dispose);
+    if (binding.signal.aborted) return;
+    controlsObserver?.disconnect();
+    cancelGesture();
+    binding.restore();
+    disposeTree(scene);
+    controls.replaceChildren();
   }
-  signal?.addEventListener('abort', dispose, { once: true });
   // Entry can precede the shell revealing controls. Re-measure when they
   // become visible or reflow, rather than polling layout on animation frames.
   const controlsObserver =
     typeof ResizeObserver === 'function'
-      ? new ResizeObserver(() => {
-          if (!disposed) resize(width, height);
-        })
+      ? new ResizeObserver(() => resize(width, height))
       : null;
   controlsObserver?.observe(controls);
-  disposers.push(() => controlsObserver?.disconnect());
+  signal?.addEventListener('abort', dispose, {
+    once: true,
+    signal: binding.signal,
+  });
   if (signal?.aborted) dispose();
   return {
     resize,
     update(dt) {
-      if (disposed || isPaused) return false;
-      return advance(
-        model,
-        dt,
-        () => syncControls(),
-        (index) => announce(`${TARGETS[index].name} lock`),
+      if (binding.signal.aborted || isPaused) return false;
+      return advance(model, dt, syncControls, (index) =>
+        announce(`${TARGETS[index].name} lock`),
       );
     },
     draw,

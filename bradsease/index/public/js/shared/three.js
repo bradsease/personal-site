@@ -35,7 +35,7 @@ export function releaseRenderer(renderer) {
   renderer.forceContextLoss();
 }
 
-// Optional helper for scene-owned resource trees. Shared shell resources are not included.
+// Dispose each resource once, even when multiple meshes or uniforms share it.
 export function disposeTree(root) {
   const resources = new Set();
   root.traverse((object) => {
@@ -43,6 +43,8 @@ export function disposeTree(root) {
     for (const material of [object.material].flat().filter(Boolean)) {
       resources.add(material);
       for (const value of Object.values(material))
+        if (value?.isTexture) resources.add(value);
+      for (const { value } of Object.values(material.uniforms ?? {}))
         if (value?.isTexture) resources.add(value);
     }
   });

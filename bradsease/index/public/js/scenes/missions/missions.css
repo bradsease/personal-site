@@ -24,7 +24,7 @@
     letter-spacing: 0.12em;
   }
   .atlas .eyebrow i,
-  .metrics i {
+  .atlas .metrics i {
     display: inline-block;
     height: 1px;
     width: 24px;
@@ -108,6 +108,7 @@
   }
   #portfolio .callouts button {
     position: absolute;
+    z-index: 1;
     display: flex;
     gap: 10px;
     padding: 0 13px;
@@ -192,7 +193,7 @@
       letter-spacing: 0.06em;
     }
     .atlas .eyebrow i,
-    .metrics i {
+    .atlas .metrics i {
       width: 10px;
     }
     .atlas .caption {
@@ -260,12 +261,6 @@
       font-size: 11px;
       line-height: 1.35;
     }
-    .atlas:not(.stacked) .copy h1 {
-      font-size: 24px;
-    }
-    #portfolio .atlas .caption > button {
-      margin-top: 0;
-    }
     #portfolio #scene-controls.missions {
       bottom: 8px;
     }
@@ -282,9 +277,6 @@
     background: currentColor;
     transform-origin: left center;
     z-index: 0;
-  }
-  #portfolio .atlas .callouts button {
-    z-index: 1;
   }
   .atlas .earth-tag,
   .atlas .l2-tag {
@@ -324,12 +316,12 @@
       top: -8px;
     }
   }
-  .forecast {
+  .atlas .forecast {
     color: #adbbdd;
     margin-top: 18px;
     font-size: 14px;
   }
-  .forecast-date {
+  .atlas .forecast-date {
     font-variant-numeric: tabular-nums;
     color: white;
   }
@@ -360,7 +352,7 @@
     }
   }
   @media (max-height: 650px), (max-width: 860px) {
-    .forecast {
+    .atlas .forecast {
       margin-top: 10px;
       font-size: 12px;
     }

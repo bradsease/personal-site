@@ -301,6 +301,17 @@ class StaticSiteTests(unittest.TestCase):
                     target = (path.parent / specifier).resolve()
                     self.assertTrue(target.is_relative_to(base.resolve()))
                     self.assertTrue(target.is_file(), str(target))
+                    # Only the registry can load a different experience.
+                    if (
+                        target.is_relative_to(base / "scenes")
+                        and path != base / "registry.js"
+                    ):
+                        scene = target.relative_to(base / "scenes").parts[0]
+                        self.assertTrue(path.is_relative_to(base / "scenes" / scene))
+                    if path.is_relative_to(base / "scenes"):
+                        self.assertNotIn(
+                            target, (base / "main.js", base / "registry.js")
+                        )
 
     def test_brad_visual_references_cover_the_spec(self):
         folder = BRAD_DESIGN / "references"

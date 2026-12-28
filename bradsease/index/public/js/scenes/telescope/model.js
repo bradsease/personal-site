@@ -42,47 +42,21 @@ export function makeSources(seed = 631) {
     period: 1,
   }));
   const satellites = [
-    {
-      x: -225,
-      y: -120,
-      vx: 66,
-      vy: 24,
-      flux: 2880,
-      modulation: 0.4,
-      phase: 1.2,
-      period: 19,
-    },
-    {
-      x: 195,
-      y: 96,
-      vx: -49,
-      vy: 36,
-      flux: 135,
-      modulation: 0.94,
-      phase: -0.9,
-      period: 13,
-    },
-    {
-      x: 40,
-      y: 205,
-      vx: 32,
-      vy: -72,
-      flux: 516,
-      modulation: 0.8,
-      phase: 0.2,
-      period: 23,
-    },
-    {
-      x: -360,
-      y: 180,
-      vx: 91,
-      vy: -12,
-      flux: 270,
-      modulation: 0.9,
-      phase: 3.1,
-      period: 17,
-    },
-  ];
+    // x, y, vx, vy, flux, modulation, phase, period
+    [-225, -120, 66, 24, 2880, 0.4, 1.2, 19],
+    [195, 96, -49, 36, 135, 0.94, -0.9, 13],
+    [40, 205, 32, -72, 516, 0.8, 0.2, 23],
+    [-360, 180, 91, -12, 270, 0.9, 3.1, 17],
+  ].map(([x, y, vx, vy, flux, modulation, phase, period]) => ({
+    x,
+    y,
+    vx,
+    vy,
+    flux,
+    modulation,
+    phase,
+    period,
+  }));
   // A seeded angular distribution keeps new sources entering the detector;
   // nothing respawns at a shutter boundary or gains a visibility floor.
   for (let row = 0; row < 6; row++) {
@@ -135,16 +109,10 @@ export class ExposureModel {
     state = state && typeof state === 'object' ? state : {};
     this.seed = Number.isFinite(state.seed) ? state.seed >>> 0 : 631;
     this.sources = makeSources(this.seed);
-    this.exposure = clamp(
-      Number.isFinite(state.exposure) ? state.exposure : DEFAULT_EXPOSURE,
-      0.01,
-      4,
-    );
-    this.noise = clamp(
-      Number.isFinite(state.noise) ? state.noise : DEFAULT_NOISE,
-      0,
-      1,
-    );
+    this.exposure = DEFAULT_EXPOSURE;
+    this.noise = DEFAULT_NOISE;
+    this.setExposure(state.exposure);
+    this.setNoise(state.noise);
     this.time = Number.isFinite(state.time) ? state.time : 0;
     this.camera = {
       x: Number.isFinite(state.camera?.x) ? state.camera.x : 0,
@@ -577,31 +545,25 @@ function backgroundProfile(map) {
   const length = map.length;
   const photons = new Float32Array(length),
     root = new Float32Array(length);
-  const red = new Float32Array(length),
-    blue = new Float32Array(length);
   const paletteBase = new Uint16Array(length),
     clean = new Uint32Array(length);
   for (let i = 0; i < length; i++) {
     photons[i] = 0.9 + map[i] * 1.3;
     root[i] = Math.sqrt(photons[i]);
-    red[i] = 11 + map[i] * 9;
-    blue[i] = 27 + map[i] * 16;
     paletteBase[i] = Math.round(map[i] * 63) * PALETTE_WIDTH;
     clean[i] = detectorPalette[paletteBase[i] + 256];
   }
-  const profile = { photons, root, red, blue, paletteBase, clean };
+  const profile = { photons, root, paletteBase, clean };
   backgroundProfiles.set(map, profile);
   return profile;
 }
 
 export function detectorBackground(width, height) {
-  const map = Float32Array.from({ length: width * height }, (_, i) => {
+  return Float32Array.from({ length: width * height }, (_, i) => {
     const x = (i % width) / width - 0.5,
       y = Math.floor(i / width) / height - 0.5;
     return Math.max(0, 1 - Math.hypot(x * 1.1, y) * 1.5);
   });
-  backgroundProfile(map);
-  return map;
 }
 
 const TONE = Float32Array.from(
@@ -652,10 +614,18 @@ export function developFrame(
     );
     pixelViews.set(pixels, words);
   }
+  // Only unaligned buffers or big-endian platforms need individual channels.
+  function writeChannels(i, light) {
+    const red = Math.fround(11 + backgroundMap[i] * 9);
+    pixels[i * 4] = red + light;
+    pixels[i * 4 + 1] = red + 2 + light;
+    pixels[i * 4 + 2] = Math.fround(27 + backgroundMap[i] * 16) + light;
+    pixels[i * 4 + 3] = 255;
+  }
   const profile = backgroundProfile(backgroundMap);
   const strength = noise * 0.7,
     readStrength = strength * 1.35;
-  const { photons: basePhotons, root, red, blue, paletteBase } = profile;
+  const { photons: basePhotons, root, paletteBase } = profile;
   if (noise === 0) {
     if (words) words.set(profile.clean);
     for (let i = 0; i < signal.length; i++) {
@@ -664,12 +634,7 @@ export function developFrame(
       const light = TONE[tone <= 0 ? 0 : tone >= 32767 ? 32767 : tone];
       if (words) {
         words[i] = detectorPalette[paletteBase[i] + Math.round(light) + 256];
-      } else {
-        pixels[i * 4] = red[i] + light;
-        pixels[i * 4 + 1] = red[i] + light + 2;
-        pixels[i * 4 + 2] = blue[i] + light;
-        pixels[i * 4 + 3] = 255;
-      }
+      } else writeChannels(i, light);
     }
     return pixels;
   }
@@ -694,12 +659,7 @@ export function developFrame(
           paletteBase[i] +
             (level < 0 ? 0 : level >= PALETTE_WIDTH ? PALETTE_WIDTH - 1 : level)
         ];
-    } else {
-      pixels[i * 4] = red[i] + luminance;
-      pixels[i * 4 + 1] = red[i] + 2 + luminance;
-      pixels[i * 4 + 2] = blue[i] + luminance;
-      pixels[i * 4 + 3] = 255;
-    }
+    } else writeChannels(i, luminance);
   }
   return pixels;
 }

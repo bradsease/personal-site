@@ -1,4 +1,4 @@
-import { button } from '../../shared/controls.js';
+import { svg, button } from '../../shared/controls.js';
 
 const paths = {
   left: 'M15 5l-7 7 7 7',
@@ -9,11 +9,7 @@ const paths = {
   l2: 'M3 12h18M15 2a4.5 10 0 1 0 .01 0ZM2 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
 };
 export function tool(label, glyph, action, text = '') {
-  return button(
-    label,
-    `<svg aria-hidden="true" viewBox="0 0 24 24"><path d="${paths[glyph]}"/></svg>${text}`,
-    action,
-  );
+  return button(label, svg(`<path d="${paths[glyph]}"/>`) + text, action);
 }
 export function element(parent, className, tag = 'div') {
   const node = document.createElement(tag);
@@ -21,7 +17,7 @@ export function element(parent, className, tag = 'div') {
   parent.append(node);
   return node;
 }
-export function drag({ canvas, signal, invalidate }, move) {
+export function drag({ canvas, signal }, move) {
   let start;
   canvas.style.cursor = 'grab';
   canvas.addEventListener(
@@ -40,7 +36,6 @@ export function drag({ canvas, signal, invalidate }, move) {
       if (start?.pointerId !== e.pointerId) return;
       move(e.clientX - start.clientX, e.clientY - start.clientY);
       start = e;
-      invalidate();
     },
     { signal },
   );

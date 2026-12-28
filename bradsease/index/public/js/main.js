@@ -27,15 +27,13 @@ document
 
 const snapshots = new Map();
 const tiles = new Map();
-let active = null;
-let pending = null;
-let generation = 0;
+// The selection owns a launch from its first import through disposal.
+let selection = null;
 // Keep the original gallery row even when the visitor switches scenes.
 let originRow = history.state?.galleryRow;
 history.scrollRestoration = 'manual';
 let three = null;
 let webgl = null;
-let webglCanvas = null;
 let canvas2d = null;
 let paused = reduced.matches;
 let homeRequested = false;
@@ -43,10 +41,11 @@ let deferredSelection = null;
 let animations = [];
 const historyKey = 'bradPortfolio';
 const clock = createClock((dt, dirty) => {
-  if (!active) return;
+  const scene = selection?.scene;
+  if (!scene) return;
   try {
-    const changed = !paused && active.scene.update(dt);
-    if (changed || dirty) active.scene.draw();
+    const changed = !paused && scene.update(dt);
+    if (changed || dirty) scene.draw();
   } catch (error) {
     fail(error);
   }
@@ -62,10 +61,7 @@ function entryFor(id) {
   return experiences.find((entry) => entry.id === id);
 }
 function cancelAnimations() {
-  for (const animation of animations) {
-    animation.onfinish = null;
-    animation.cancel();
-  }
+  for (const animation of animations) animation.cancel();
   animations = [];
 }
 function animateNavigation(before) {
@@ -147,8 +143,8 @@ function layout(entry) {
   if (changingLayout) animateNavigation(before);
 }
 function playback() {
-  pauseButton.setAttribute('aria-label', paused ? 'Play' : 'Pause');
   pauseButton.title = paused ? 'Play' : 'Pause';
+  pauseButton.setAttribute('aria-label', pauseButton.title);
   pauseButton.setAttribute('aria-pressed', String(paused));
   pauseButton.innerHTML = icon(paused ? 'play' : 'pause');
 }
@@ -156,7 +152,7 @@ function setPaused(value) {
   paused = value;
   playback();
   try {
-    active?.scene.setPaused?.(value);
+    selection?.scene?.setPaused?.(value);
   } catch (error) {
     fail(error);
     return;
@@ -165,68 +161,74 @@ function setPaused(value) {
   clock.invalidate();
   announce(value ? 'Paused' : 'Playing');
 }
-function disposeActive() {
-  clock.stop();
-  if (!active) return;
-  const outgoing = active;
-  active = null;
+function disposeScene(scene) {
   try {
-    snapshots.set(outgoing.entry.id, outgoing.scene.snapshot());
-  } catch (error) {
-    console.warn('Scene snapshot unavailable', error);
-  }
-  outgoing.abort.abort();
-  try {
-    outgoing.scene.dispose();
+    scene?.dispose?.();
   } catch (error) {
     console.warn('Scene cleanup failed', error);
   }
-  outgoing.canvas.hidden = true;
-  outgoing.canvas.style.cursor = '';
+}
+function clearSelection() {
+  clock.stop();
+  if (!selection) return;
+  const { id, controller, scene, canvas } = selection;
+  selection = null;
+  if (scene) {
+    try {
+      snapshots.set(id, scene.snapshot());
+    } catch (error) {
+      console.warn('Scene snapshot unavailable', error);
+    }
+  }
+  controller.abort();
+  disposeScene(scene);
+  if (canvas) {
+    canvas.hidden = true;
+    canvas.style.cursor = '';
+  }
   controls.replaceChildren();
   controls.className = '';
+  stage.removeAttribute('aria-busy');
 }
 function handleWebGLContextLost(event) {
   event.preventDefault();
-  if (active?.canvas === event.currentTarget)
+  if (selection?.canvas === event.currentTarget)
     fail(new Error('WebGL context lost'));
 }
 function releaseWebGL() {
-  webglCanvas?.removeEventListener('webglcontextlost', handleWebGLContextLost);
-  if (webgl) three.releaseRenderer(webgl);
-  webglCanvas?.remove();
-  webgl = webglCanvas = null;
+  if (!webgl) return;
+  const canvas = webgl.domElement;
+  canvas.removeEventListener('webglcontextlost', handleWebGLContextLost);
+  three.releaseRenderer(webgl);
+  canvas.remove();
+  webgl = null;
 }
 function makeCanvas() {
   const canvas = document.createElement('canvas');
   canvas.tabIndex = 0;
   canvas.hidden = true;
-  viewport.append(canvas);
   return canvas;
 }
 function resize() {
-  if (!active) return;
+  if (!selection?.scene) return;
+  const { scene, canvas, renderer } = selection;
   const { width, height, pixelRatio } = viewportSize(viewport);
-  if (active.entry.renderer === 'three') {
+  if (webgl) {
     webgl.setPixelRatio(pixelRatio);
     webgl.setSize(width, height, false);
   } else {
-    active.canvas.width = Math.round(width * pixelRatio);
-    active.canvas.height = Math.round(height * pixelRatio);
-    active.renderer.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
+    canvas.width = Math.round(width * pixelRatio);
+    canvas.height = Math.round(height * pixelRatio);
+    renderer.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   }
-  active.scene.resize(width, height, pixelRatio);
+  scene.resize(width, height, pixelRatio);
   clock.invalidate();
 }
 async function show(id) {
-  const token = ++generation;
-  pending = id || null;
-  disposeActive();
+  clearSelection();
   const entry = entryFor(id);
-  if (!entry || entry.renderer !== 'three') releaseWebGL();
+  if (entry?.renderer !== 'three') releaseWebGL();
   if (!entry) {
-    pending = null;
-    stage.removeAttribute('aria-busy');
     layout(null);
     if (id) {
       history.replaceState(null, '', location.pathname + location.search);
@@ -236,44 +238,31 @@ async function show(id) {
     }
     return;
   }
+  const controller = new AbortController();
+  const { signal } = controller;
+  selection = { id, controller };
   stage.setAttribute('aria-busy', 'true');
   announce(`Loading ${entry.accessibleName}`);
-  let abort;
   let scene;
   try {
-    const modulePromise = entry.load();
-    const libraryPromise =
-      entry.renderer === 'three' && !three
-        ? import('./shared/three.js')
-        : Promise.resolve(three);
     const [module, library] = await Promise.all([
-      modulePromise,
-      libraryPromise,
+      entry.load(),
+      entry.renderer === 'three' ? import('./shared/three.js') : null,
     ]);
-    if (token !== generation) return;
-    if (typeof module.mount !== 'function')
-      throw new Error('Scene mount is unavailable');
-    let canvas, renderer;
-    if (entry.renderer === 'three') {
+    if (signal.aborted) return;
+    const canvas = (library ? webgl?.domElement : canvas2d) ?? makeCanvas();
+    if (library) {
       three = library;
-      if (!webgl) {
-        webglCanvas = makeCanvas();
-        webgl = three.createRenderer(webglCanvas);
-        webglCanvas.addEventListener(
-          'webglcontextlost',
-          handleWebGLContextLost,
-        );
+      if (webgl) three.resetRenderer(webgl);
+      else {
+        webgl = three.createRenderer(canvas);
+        canvas.addEventListener('webglcontextlost', handleWebGLContextLost);
       }
-      three.resetRenderer(webgl);
-      canvas = webglCanvas;
-      renderer = webgl;
-    } else {
-      canvas2d ||= makeCanvas();
-      canvas = canvas2d;
-      renderer = canvas.getContext('2d');
-      if (!renderer) throw new Error('Canvas 2D is unavailable');
-    }
-    abort = new AbortController();
+    } else canvas2d = canvas;
+    if (!canvas.parentNode) viewport.append(canvas);
+    const renderer = library ? webgl : canvas.getContext('2d');
+    if (!renderer) throw new Error('Canvas 2D is unavailable');
+    selection.canvas = canvas;
     paused = reduced.matches;
     controls.className = entry.id;
     canvas.setAttribute(
@@ -284,31 +273,26 @@ async function show(id) {
       canvas,
       renderer,
       controls,
-      signal: abort.signal,
+      signal,
       state: snapshots.get(entry.id),
       invalidate: () => {
-        if (token === generation) {
+        if (!signal.aborted) {
           ranges.sync();
           clock.invalidate();
         }
       },
       announce: (message) => {
-        if (token === generation) announce(message);
+        if (!signal.aborted) announce(message);
       },
       paused,
     });
-    if (token !== generation) {
-      abort.abort();
-      scene?.dispose?.();
-      return;
-    }
+    if (signal.aborted) return disposeScene(scene);
     for (const method of ['resize', 'update', 'draw', 'snapshot', 'dispose']) {
       if (typeof scene?.[method] !== 'function')
         throw new Error(`Scene lacks ${method}`);
     }
-    active = { entry, scene, abort, canvas, renderer };
+    Object.assign(selection, { scene, renderer });
     ranges.sync();
-    pending = null;
     playback();
     layout(entry);
     canvas.hidden = false;
@@ -317,34 +301,19 @@ async function show(id) {
     canvas.focus({ preventScroll: true });
     announce(entry.accessibleName);
   } catch (error) {
-    if (token !== generation) return;
-    abort?.abort();
-    if (!active) {
-      try {
-        scene?.dispose?.();
-      } catch {
-        /* preserve the original failure */
-      }
+    if (signal.aborted) return;
+    if (!selection.scene) {
+      controller.abort();
+      disposeScene(scene);
     }
     fail(error);
   } finally {
-    if (token === generation) stage.removeAttribute('aria-busy');
+    if (!signal.aborted) stage.removeAttribute('aria-busy');
   }
 }
 function fail(error) {
   console.warn('Portfolio experience unavailable', error);
-  generation++;
-  pending = null;
-  disposeActive();
-  releaseWebGL();
-  // Failed partial mounts can have populated the controls before returning.
-  controls.replaceChildren();
-  viewport.querySelectorAll('canvas').forEach((canvas) => {
-    canvas.hidden = true;
-  });
-  layout(null);
-  stage.removeAttribute('aria-busy');
-  restoreHomeHistory();
+  returnHome();
   announce(
     'This experience could not open. Your profile and other experiences are available.',
   );
@@ -355,7 +324,7 @@ function select(id) {
     deferredSelection = id;
     return;
   }
-  if (active?.entry.id === id && !pending) return;
+  if (selection?.scene && selection.id === id) return;
   const target = '#' + id;
   if (entryFor(fragment())) {
     history.replaceState(history.state, '', target);
@@ -368,9 +337,6 @@ function select(id) {
 function returnHome() {
   // Clear immediately so Escape also cancels an in-flight module.
   void show('');
-  restoreHomeHistory();
-}
-function restoreHomeHistory() {
   if (homeRequested) return;
   if (history.state?.[historyKey]) {
     homeRequested = true;
@@ -411,12 +377,12 @@ home.hidden = true;
 playback();
 window.addEventListener('keydown', (event) => {
   if (event.key !== 'Escape') return;
-  if (!active && !pending) {
+  if (!selection) {
     if (profile.scrollTop > 0) scrollProfile(false);
     return;
   }
   event.preventDefault();
-  if (active?.scene.escape?.() === true) {
+  if (selection.scene?.escape?.() === true) {
     clock.invalidate();
     return;
   }
@@ -436,7 +402,7 @@ function followLocation() {
   }
   const id = fragment();
   if (id) originRow = history.state?.galleryRow;
-  if ((active?.entry.id || pending || '') !== id) void show(id);
+  if ((selection?.id ?? '') !== id) void show(id);
 }
 window.addEventListener('popstate', followLocation);
 window.addEventListener('hashchange', followLocation);
@@ -455,22 +421,16 @@ reduced.addEventListener('change', (event) => {
   }
 });
 window.addEventListener('pagehide', () => {
-  generation++;
-  pending = null;
-  disposeActive();
+  clearSelection();
   releaseWebGL();
 });
 window.addEventListener('pageshow', (event) => {
   if (event.persisted) void show(fragment());
 });
 // Direct links acquire a local home entry, so Back exits rather than leaving the site.
-if (entryFor(fragment())) {
-  const id = fragment();
-  if (!history.state?.[historyKey]) {
-    history.replaceState(null, '', location.pathname + location.search);
-    history.pushState({ [historyKey]: true }, '', '#' + id);
-  }
-  void show(id);
-} else if (fragment()) {
-  void show(fragment());
+const initial = fragment();
+if (entryFor(initial) && !history.state?.[historyKey]) {
+  history.replaceState(null, '', location.pathname + location.search);
+  history.pushState({ [historyKey]: true }, '', '#' + initial);
 }
+if (initial) void show(initial);

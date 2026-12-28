@@ -1,6 +1,6 @@
 # Control · Spacecraft pointing (GNC)
 
-`index.js` exports `mount` and uses only the shared Three.js namespace. The shell
+`index.js` exports `mount` and uses shared canvas, control and Three.js helpers. The shell
 owns renderer, clock, navigation, pause and canvas focus. No scene-local clock,
 network fetch, external asset or animation loop is created.
 

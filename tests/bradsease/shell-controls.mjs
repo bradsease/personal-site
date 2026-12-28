@@ -1,17 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-
-const source = await readFile(
-  new URL(
-    '../../bradsease/index/public/js/shared/controls.js',
-    import.meta.url,
-  ),
-  'utf8',
-);
-const { icon, updateRangeFill, observeRanges } = await import(
-  `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
-);
+import {
+  icon,
+  updateRangeFill,
+  observeRanges,
+} from '../../bradsease/index/public/js/shared/controls.js';
 
 function range(min = '', max = '', value = '50') {
   const properties = new Map();

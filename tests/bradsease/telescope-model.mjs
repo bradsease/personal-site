@@ -1,15 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
-
-const source = await readFile(
-  new URL(
-    '../../bradsease/index/public/js/scenes/telescope/model.js',
-    import.meta.url,
-  ),
-  'utf8',
-);
-const {
+import {
   ExposureModel,
   makeSources,
   sourcePosition,
@@ -20,9 +11,7 @@ const {
   detectorBackground,
   detectorDimensions,
   frameGain,
-} = await import(
-  `data:text/javascript;base64,${Buffer.from(source).toString('base64')}`
-);
+} from '../../bradsease/index/public/js/scenes/telescope/model.js';
 
 const close = (a, b, tolerance = 1e-7) =>
   assert.ok(Math.abs(a - b) <= tolerance, `${a} != ${b}`);
