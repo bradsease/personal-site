@@ -90,6 +90,11 @@ Keep the licence notices and attribution comments when you copy the site.
 
 ## Checks
 
+`npm run lint` rejects TypeScript casts (including `as const` and angle-bracket
+syntax), postfix non-null assertions and definite assignment assertions in
+`index/src`. Use inference, type annotations or `satisfies` for known values.
+Validate uncertain values at runtime and let TypeScript narrow their types.
+
 Run both suites from the repository root after building. They exercise the files served to visitors.
 
 ```sh
