@@ -16,17 +16,23 @@ interface Selection {
   scene?: Scene;
 }
 
-const stage = document.querySelector<HTMLElement>('#portfolio')!;
-const profile = document.querySelector<HTMLElement>('#profile')!;
-const explore = document.querySelector<HTMLButtonElement>('#explore')!;
-const up = document.querySelector<HTMLButtonElement>('#up')!;
-const launch = document.querySelector<HTMLElement>('#launch')!;
-const navigation = document.querySelector<HTMLElement>('#experiences')!;
-const viewport = document.querySelector<HTMLElement>('#viewport')!;
-const controls = document.querySelector<HTMLElement>('#scene-controls')!;
+function pageElement(id: string) {
+  const element = document.getElementById(id);
+  if (!element) throw new Error('Missing portfolio element #' + id);
+  return element;
+}
+
+const stage = pageElement('portfolio');
+const profile = pageElement('profile');
+const explore = pageElement('explore');
+const up = pageElement('up');
+const launch = pageElement('launch');
+const navigation = pageElement('experiences');
+const viewport = pageElement('viewport');
+const controls = pageElement('scene-controls');
 const ranges = observeRanges(controls);
-const transport = document.querySelector<HTMLElement>('#transport')!;
-const status = document.querySelector<HTMLElement>('#scene-status')!;
+const transport = pageElement('transport');
+const status = pageElement('scene-status');
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 // A still star field scales with the viewport without a canvas or animation loop.
 const stars = Array.from({ length: 320 }, (_, i) => {
@@ -34,9 +40,7 @@ const stars = Array.from({ length: 320 }, (_, i) => {
   const alpha = i % 3 ? '55' : 'aa';
   return `${Math.random() * 100}vw ${Math.random() * 100}vh 0 ${size}px #c6d3ff${alpha}`;
 });
-document
-  .querySelector<HTMLElement>('#identity')!
-  .style.setProperty('--stars', stars.join(','));
+pageElement('identity').style.setProperty('--stars', stars.join(','));
 
 const snapshots = new Map<string, unknown>();
 const tiles = new Map<SceneId, HTMLButtonElement>();
@@ -82,7 +86,8 @@ function animateNavigation(before: Map<SceneId, DOMRect>) {
   if (reduced.matches) return;
   for (const [id, tile] of tiles) {
     const a = before.get(id);
-    const glyph = tile.querySelector('svg')!;
+    const glyph = tile.querySelector('svg');
+    if (!glyph) continue;
     const b = glyph.getBoundingClientRect();
     if (!a?.width || !b.width || typeof glyph.animate !== 'function') continue;
     animations.push(
@@ -110,7 +115,7 @@ function settleProfile() {
   }
   galleryTarget = null;
 }
-if ('onscrollend' in (profile as object)) {
+if (Reflect.has(profile, 'onscrollend')) {
   profile.addEventListener('scrollend', settleProfile);
 } else {
   let timer: number | undefined;
@@ -132,8 +137,10 @@ function layout(entry: Entry | null) {
   const changingLayout = stage.classList.contains('live') !== live;
   const before = new Map<SceneId, DOMRect>();
   if (changingLayout && originRow && !reduced.matches) {
-    for (const [id, tile] of tiles)
-      before.set(id, tile.querySelector('svg')!.getBoundingClientRect());
+    for (const [id, tile] of tiles) {
+      const glyph = tile.querySelector('svg');
+      if (glyph) before.set(id, glyph.getBoundingClientRect());
+    }
   }
   profile.hidden = live;
   viewport.hidden = transport.hidden = controls.hidden = home.hidden = !entry;
@@ -150,7 +157,7 @@ function layout(entry: Entry | null) {
     }
   }
   if (!entry) {
-    const row = tiles.get(originRow!);
+    const row = originRow && tiles.get(originRow);
     profile.scrollTop = row ? launch.offsetTop : 0;
     (row || explore).focus({ preventScroll: true });
   }
@@ -209,10 +216,10 @@ function handleWebGLContextLost(event: Event) {
   if (selection?.canvas === event.currentTarget) fail();
 }
 function releaseWebGL() {
-  if (!webgl) return;
+  if (!webgl || !three) return;
   const canvas = webgl.domElement;
   canvas.removeEventListener('webglcontextlost', handleWebGLContextLost);
-  three!.releaseRenderer(webgl);
+  three.releaseRenderer(webgl);
   canvas.remove();
   webgl = null;
 }
@@ -226,19 +233,13 @@ function resize() {
   if (!selection?.scene) return;
   const { scene, canvas, renderer } = selection;
   const { width, height, pixelRatio } = viewportSize(viewport);
-  if (webgl) {
-    webgl.setDrawingBufferSize(width, height, pixelRatio);
+  if (!renderer || !canvas) throw new Error('Missing scene renderer');
+  if ('setDrawingBufferSize' in renderer) {
+    renderer.setDrawingBufferSize(width, height, pixelRatio);
   } else {
-    canvas!.width = Math.round(width * pixelRatio);
-    canvas!.height = Math.round(height * pixelRatio);
-    (renderer as CanvasRenderingContext2D).setTransform(
-      pixelRatio,
-      0,
-      0,
-      pixelRatio,
-      0,
-      0,
-    );
+    canvas.width = Math.round(width * pixelRatio);
+    canvas.height = Math.round(height * pixelRatio);
+    renderer.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0);
   }
   scene.resize(width, height, pixelRatio);
   clock.invalidate();
@@ -313,7 +314,7 @@ async function show(id: string) {
       'draw',
       'snapshot',
       'dispose',
-    ] as const) {
+    ] satisfies (keyof Scene)[]) {
       if (typeof scene?.[method] !== 'function')
         throw new Error(`Scene lacks ${method}`);
     }

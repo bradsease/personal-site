@@ -51,7 +51,7 @@ async function openSite(t, { hash = '', reduced = true } = {}) {
   nodes.launch.offsetTop = 670;
   const document = Object.assign(new EventTarget(), {
     body: new Element('body'),
-    querySelector: (selector) => nodes[selector.slice(1)],
+    getElementById: (id) => nodes[id],
     createElement: (tag) => new Element(tag),
   });
   const globals = {

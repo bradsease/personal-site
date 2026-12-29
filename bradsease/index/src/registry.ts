@@ -3,7 +3,7 @@ import type { WebGLRenderer } from 'three';
 import { icon } from './shared/controls.js';
 
 type Experience = {
-  id: string;
+  id: 'gnc' | 'telescope' | 'missions';
   accessibleName: string;
   description: string;
   icon: string;
@@ -41,4 +41,4 @@ export const experiences = [
     renderer: 'three',
     load: () => import('./scenes/missions/index.js'),
   },
-] as const satisfies readonly Experience[];
+] satisfies readonly Experience[];

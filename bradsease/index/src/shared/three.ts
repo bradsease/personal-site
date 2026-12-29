@@ -63,28 +63,37 @@ export function releaseRenderer(renderer: THREE.WebGLRenderer) {
   renderer.forceContextLoss();
 }
 
-type RenderObject = THREE.Object3D &
-  Partial<
-    Pick<THREE.InstancedMesh, 'geometry' | 'material' | 'isInstancedMesh'>
-  >;
-type Material = THREE.Material & { uniforms?: Record<string, THREE.IUniform> };
+function isRenderable(
+  object: THREE.Object3D,
+): object is THREE.Mesh | THREE.Line | THREE.Points | THREE.Sprite {
+  return (
+    object instanceof THREE.Mesh ||
+    object instanceof THREE.Line ||
+    object instanceof THREE.Points ||
+    object instanceof THREE.Sprite
+  );
+}
 
 // Dispose each resource once, even when multiple meshes or uniforms share it.
 export function disposeTree(root: THREE.Object3D) {
   const resources = new Set<{ dispose(): void }>();
-  root.traverse((object: RenderObject) => {
-    if (object.isInstancedMesh) resources.add(object as THREE.InstancedMesh);
+  root.traverse((object) => {
+    if (object instanceof THREE.InstancedMesh) resources.add(object);
+    if (!isRenderable(object)) return;
     if (object.geometry) resources.add(object.geometry);
-    for (const material of [object.material]
-      .flat()
-      .filter(Boolean) as Material[]) {
+    for (const material of [object.material].flat()) {
+      if (!material) continue;
       resources.add(material);
-      for (const value of Object.values(material) as unknown[])
-        if ((value as THREE.Texture | null)?.isTexture)
-          resources.add(value as THREE.Texture);
-      for (const { value } of Object.values(material.uniforms ?? {}))
-        if ((value as THREE.Texture | null)?.isTexture)
-          resources.add(value as THREE.Texture);
+      const properties: unknown[] = Object.values(material);
+      for (const value of properties)
+        if (value instanceof THREE.Texture) resources.add(value);
+      if (material instanceof THREE.ShaderMaterial) {
+        const uniforms: THREE.IUniform<unknown>[] = Object.values(
+          material.uniforms,
+        );
+        for (const { value } of uniforms)
+          if (value instanceof THREE.Texture) resources.add(value);
+      }
     }
   });
   for (const resource of resources) resource.dispose();

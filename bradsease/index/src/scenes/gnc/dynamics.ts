@@ -107,27 +107,36 @@ export function rotationError(attitude: number[], target: number[]) {
         );
 }
 
+interface Target {
+  id: 'earth' | 'sun' | 'star';
+  name: string;
+  direction: number[];
+  reference: number[];
+}
+
 export const TARGETS = Object.freeze(
-  [
-    {
-      id: 'earth' as const,
-      name: 'Earth',
-      direction: normalize([0.46, -0.69, 0.56]),
-      reference: normalize([-0.7, 0.7, 0.4]),
-    },
-    {
-      id: 'sun' as const,
-      name: 'Sun',
-      direction: normalize([-0.76, 0.36, -0.54]),
-      reference: normalize([0.3, 1, 0.2]),
-    },
-    {
-      id: 'star' as const,
-      name: 'Star',
-      direction: normalize([0.7, 0.5, -0.51]),
-      reference: normalize([-0.6, 0.8, 0.1]),
-    },
-  ].map((target) =>
+  (
+    [
+      {
+        id: 'earth',
+        name: 'Earth',
+        direction: normalize([0.46, -0.69, 0.56]),
+        reference: normalize([-0.7, 0.7, 0.4]),
+      },
+      {
+        id: 'sun',
+        name: 'Sun',
+        direction: normalize([-0.76, 0.36, -0.54]),
+        reference: normalize([0.3, 1, 0.2]),
+      },
+      {
+        id: 'star',
+        name: 'Star',
+        direction: normalize([0.7, 0.5, -0.51]),
+        reference: normalize([-0.6, 0.8, 0.1]),
+      },
+    ] satisfies Target[]
+  ).map((target) =>
     Object.freeze({
       ...target,
       attitude: pointingAttitude(target.direction, target.reference),
@@ -138,7 +147,9 @@ export const TARGETS = Object.freeze(
 const finiteArray = (value: unknown, size: number): value is number[] =>
   Array.isArray(value) && value.length === size && value.every(Number.isFinite);
 const bounded = (value: number | undefined, maximum: number, fallback = 0) =>
-  Number.isFinite(value) ? Math.min(maximum, Math.max(0, value!)) : fallback;
+  value !== undefined && Number.isFinite(value)
+    ? Math.min(maximum, Math.max(0, value))
+    : fallback;
 export function createModel(saved: Readonly<Partial<MotionState>> = {}): Model {
   const validQ = finiteArray(saved.attitude, 4) && length(saved.attitude) > 0.1;
   const model = {
@@ -153,8 +164,10 @@ export function createModel(saved: Readonly<Partial<MotionState>> = {}): Model {
       ? limit([...saved.omega], LIMITS.rate)
       : [-0.11, 0.07, -0.1],
     target:
-      Number.isInteger(saved.target) && TARGETS[saved.target!]
-        ? saved.target!
+      saved.target !== undefined &&
+      Number.isInteger(saved.target) &&
+      TARGETS[saved.target]
+        ? saved.target
         : 0,
     gain: bounded(saved.gain, 100, 45),
     damping: bounded(saved.damping, 100, 55),

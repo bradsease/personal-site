@@ -54,8 +54,9 @@ export function observeRanges(controls: HTMLElement) {
       updateRangeFill(input);
   };
   const onInput = (event: Event) => {
-    if ((event.target as HTMLInputElement).matches('input[type="range"]'))
-      updateRangeFill(event.target as HTMLInputElement);
+    const { target } = event;
+    if (target instanceof HTMLInputElement && target.type === 'range')
+      updateRangeFill(target);
   };
   controls.addEventListener('input', onInput);
   controls.addEventListener('change', onInput);

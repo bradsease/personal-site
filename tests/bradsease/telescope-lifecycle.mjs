@@ -10,18 +10,19 @@ const moduleRoot = new URL(
 );
 const modelText = await readFile(new URL('model.js', moduleRoot), 'utf8');
 const indexText = await readFile(new URL('index.js', moduleRoot), 'utf8');
+class Input extends BaseElement {}
+class Circle extends BaseElement {}
 class Element extends BaseElement {
   parts = new Map();
   set innerHTML(value) {
     this.html = value;
-    for (const selector of [
-      '[data-exposure]',
-      '[data-noise]',
+    this.parts.set('[data-exposure]', new Input('input', this.ownerDocument));
+    this.parts.set('[data-noise]', new Input('input', this.ownerDocument));
+    this.parts.set(
       '[data-progress]',
-      '.progress-value',
-    ]) {
-      this.parts.set(selector, new Element('input', this.ownerDocument));
-    }
+      new BaseElement('span', this.ownerDocument),
+    );
+    this.parts.set('.progress-value', new Circle('circle', this.ownerDocument));
   }
   querySelector(selector) {
     return this.parts.get(selector);
@@ -33,6 +34,8 @@ function harness({ paused = false, state = {} } = {}) {
     viewEvents = [],
     forbiddenAccess = [];
   let clock = 100;
+  view.HTMLInputElement = Input;
+  view.SVGCircleElement = Circle;
   view.performance = { now: () => clock };
   // Negative capability guards: mounting or interacting must not probe phone
   // APIs, request permission, install window listeners or start timers.

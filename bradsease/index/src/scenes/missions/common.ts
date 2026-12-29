@@ -16,10 +16,16 @@ export function tool(
 ) {
   return button(label, svg(`<path d="${paths[glyph]}"/>`) + text, action);
 }
-export function element<K extends keyof HTMLElementTagNameMap = 'div'>(
+export function element(parent: ParentNode, className: string): HTMLDivElement;
+export function element<K extends keyof HTMLElementTagNameMap>(
   parent: ParentNode,
   className: string,
-  tag: K = 'div' as K,
+  tag: K,
+): HTMLElementTagNameMap[K];
+export function element(
+  parent: ParentNode,
+  className: string,
+  tag: keyof HTMLElementTagNameMap = 'div',
 ) {
   const node = document.createElement(tag);
   node.className = className;
