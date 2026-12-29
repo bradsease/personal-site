@@ -1,3 +1,5 @@
+import type { Scene, SceneContext } from '../../shared/scene.js';
+import type { MotionState, Model } from './dynamics.js';
 import { svg, button, updateRangeFill } from '../../shared/controls.js';
 import { bindCanvas } from '../../shared/canvas.js';
 import { THREE, disposeTree, setRenderArea } from '../../shared/three.js';
@@ -9,6 +11,23 @@ import {
   snapshot as modelSnapshot,
   rotate,
 } from './dynamics.js';
+
+type Vec3 = [number, number, number];
+interface State extends MotionState {
+  view: { yaw: number; pitch: number };
+}
+interface Tap {
+  time: number;
+  x: number;
+  y: number;
+}
+interface Drag extends Tap {
+  id: number;
+  type: string;
+  startX: number;
+  startY: number;
+  moved: boolean;
+}
 
 const C = {
   focus: 0xa6afff,
@@ -34,24 +53,36 @@ const beamStart = 1.085 * hardwareScale;
 const beamLength = 3.5;
 const beamRadius = 0.065;
 const earthDistanceScale = 16;
-const material = (color, extra = {}) =>
+const material = (
+  color: number,
+  extra: THREE.MeshPhongMaterialParameters = {},
+) =>
   new THREE.MeshPhongMaterial({
     color,
     flatShading: true,
     shininess: 20,
     ...extra,
   });
-const lineMaterial = (color, opacity = 1) =>
+const lineMaterial = (color: number, opacity = 1) =>
   new THREE.LineBasicMaterial({ color, transparent: opacity < 1, opacity });
-const vector = (values) => new THREE.Vector3(...values);
-const line = (parent, mat, points) => {
+const vector = (values: number[]) => new THREE.Vector3(...values);
+const line = (
+  parent: THREE.Object3D,
+  mat: THREE.LineBasicMaterial,
+  points: number[][],
+) => {
   const geometry = new THREE.BufferGeometry().setFromPoints(points.map(vector));
   const object = new THREE.Line(geometry, mat);
   parent.add(object);
   return object;
 };
-function createSpacecraft(scene) {
-  function part(geometry, mat, position, edgeAngle = 1) {
+function createSpacecraft(scene: THREE.Scene) {
+  function part(
+    geometry: THREE.BufferGeometry,
+    mat: THREE.Material,
+    position: Vec3,
+    edgeAngle: number | false = 1,
+  ) {
     const mesh = new THREE.Mesh(geometry, mat);
     mesh.position.set(...position);
     vehicle.add(mesh);
@@ -64,8 +95,12 @@ function createSpacecraft(scene) {
       );
     return mesh;
   }
-  const box = (size, position, mat, edges) =>
-    part(new THREE.BoxGeometry(...size), mat, position, edges);
+  const box = (
+    size: Vec3,
+    position: Vec3,
+    mat: THREE.Material,
+    edges?: number | false,
+  ) => part(new THREE.BoxGeometry(...size), mat, position, edges);
   const paleEdges = lineMaterial(C.pale, 0.55);
   const panelGrid = lineMaterial(0xadb9e9, 0.4);
   const busMaterial = material(0xb7c2df);
@@ -114,7 +149,11 @@ function createSpacecraft(scene) {
   box([0.43, 0.49, 0.035], [-0.24, 0.25, 0.49], metalMaterial);
   // Identical fittings share geometry and a draw call. The body scale below
   // applies to the instance translations as well as the surfaces.
-  function fittings(geometry, mat, positions) {
+  function fittings(
+    geometry: THREE.BufferGeometry,
+    mat: THREE.Material,
+    positions: Vec3[],
+  ) {
     const mesh = new THREE.InstancedMesh(geometry, mat, positions.length);
     const transform = new THREE.Matrix4();
     positions.forEach((position, i) =>
@@ -132,8 +171,8 @@ function createSpacecraft(scene) {
     material(0xf0cda0),
     Array.from({ length: 10 }, (_, i) => [-0.53 + i * 0.118, -0.18, 0.515]),
   );
-  const ribs = [],
-    bolts = [];
+  const ribs: Vec3[] = [],
+    bolts: Vec3[] = [];
   for (const side of [-1, 1]) {
     box([0.018, 0.71, 0.6], [side * 0.584, 0.15, 0], metalMaterial, false);
     for (let i = 0; i < 9; i++) ribs.push([side * 0.598, -0.09 + i * 0.065, 0]);
@@ -176,7 +215,12 @@ function createSpacecraft(scene) {
       panelGrid,
     ),
   );
-  function cylinder(radius, length, position, mat) {
+  function cylinder(
+    radius: number,
+    length: number,
+    position: Vec3,
+    mat: THREE.Material,
+  ) {
     const mesh = part(
       new THREE.CylinderGeometry(radius, radius, length, 24),
       mat,
@@ -200,7 +244,7 @@ function createSpacecraft(scene) {
   );
   cylinder(0.1, 0.09, [0.28, 0.31, 0.49], busMaterial);
   cylinder(0.065, 0.012, [0.28, 0.31, 0.544], darkMaterial);
-  const tip = [0.27, 1.25, -0.1];
+  const tip: Vec3 = [0.27, 1.25, -0.1];
   bodyHardware.push(
     line(vehicle, paleEdges, [[0.27, 0.6, -0.1], tip]),
     part(new THREE.SphereGeometry(0.035, 8, 6), busMaterial, tip, false),
@@ -216,7 +260,7 @@ function createSpacecraft(scene) {
 // Exclude primitives beyond the horizon for the entire camera orbit. Only
 // resize changes the orbit radius. Keep vertex buffers and index storage
 // stable, including during dragging and when the toolbar reflows.
-function horizonFilter(geometry, stride) {
+function horizonFilter(geometry: THREE.BufferGeometry, stride: number) {
   const positions = geometry.attributes.position;
   const source =
     geometry.index?.array ??
@@ -224,7 +268,7 @@ function horizonFilter(geometry, stride) {
   const index = new THREE.BufferAttribute(source.slice(), 1);
   geometry.setIndex(index);
   const point = new THREE.Vector3();
-  return (eye, threshold) => {
+  return (eye: THREE.Vector3, threshold: number) => {
     let count = 0;
     for (let i = 0; i < source.length; i += stride) {
       for (let j = 0; j < stride; j++) {
@@ -239,7 +283,7 @@ function horizonFilter(geometry, stride) {
   };
 }
 
-function createEarth(scene) {
+function createEarth(scene: THREE.Scene) {
   const earth = new THREE.Group();
   earth.name = 'gnc-earth';
   const earthRadius = 63.5;
@@ -259,9 +303,9 @@ function createEarth(scene) {
     ),
   );
   const earthGrid = lineMaterial(0x8290cf, 0.16);
-  const gridPoints = [],
+  const gridPoints: THREE.Vector3[] = [],
     gridRadius = earthRadius + 0.012;
-  function addGrid(point) {
+  function addGrid(point: (t: number) => THREE.Vector3) {
     let previous = point(0);
     for (let i = 1; i <= 384; i++) {
       const next = point((i / 384) * turn);
@@ -320,8 +364,8 @@ function createEarth(scene) {
 
   const surface = horizonFilter(earthGeometry, 3);
   const grid = horizonFilter(gridGeometry, 2);
-  let lastDistance;
-  function placeEarth(distance) {
+  let lastDistance: number | undefined;
+  function placeEarth(distance: number) {
     if (distance === lastDistance) return;
     lastDistance = distance;
     // Homothety about the original camera preserves the limb exactly.
@@ -343,7 +387,7 @@ function createEarth(scene) {
   return { earth, placeEarth };
 }
 
-function addStars(scene) {
+function addStars(scene: THREE.Scene) {
   // Deterministic, local star geometry; no texture or remote data.
   let seed = 7349;
   const random = () => {
@@ -381,7 +425,12 @@ function addStars(scene) {
   return starField;
 }
 
-function createGuides(scene, camera, model, indicatorDistance) {
+function createGuides(
+  scene: THREE.Scene,
+  camera: THREE.PerspectiveCamera,
+  model: Model,
+  indicatorDistance: () => number,
+) {
   const commandMaterial = new THREE.LineDashedMaterial({
     color: C.amber,
     dashSize: 0.065,
@@ -417,14 +466,19 @@ function createGuides(scene, camera, model, indicatorDistance) {
   reticleMaterial.transparent = true;
   reticleMaterial.depthTest = false;
   reticleMaterial.depthWrite = false;
-  function circle(parent, mat, radius, segments) {
+  function circle(
+    parent: THREE.Object3D,
+    mat: THREE.LineBasicMaterial,
+    radius: number,
+    segments: number,
+  ) {
     const points = Array.from({ length: segments + 1 }, (_, i) => {
       const angle = (i / segments) * turn;
       return [Math.cos(angle) * radius, Math.sin(angle) * radius, 0];
     });
     return line(parent, mat, points);
   }
-  const cue = (a, b) => line(reticle, reticleMaterial, [a, b]);
+  const cue = (a: Vec3, b: Vec3) => line(reticle, reticleMaterial, [a, b]);
   circle(reticle, reticleMaterial, 0.19, 64);
   for (const sign of [-1, 1]) {
     cue([sign * 0.13, 0, 0], [sign * 0.29, 0, 0]);
@@ -479,7 +533,7 @@ function createGuides(scene, camera, model, indicatorDistance) {
   const { position, lineDistance } = command.geometry.attributes;
   let renderedTarget = -1,
     renderedDistance = NaN;
-  function aim(distance) {
+  function aim(distance: number) {
     if (
       renderedTarget === model.target &&
       Math.abs(distance - renderedDistance) <= 1e-9
@@ -497,7 +551,7 @@ function createGuides(scene, camera, model, indicatorDistance) {
     renderedTarget = model.target;
     renderedDistance = distance;
   }
-  return function update(viewChanged) {
+  return function update(viewChanged: boolean) {
     if (viewChanged || renderedTarget !== model.target)
       aim(indicatorDistance());
     // The physical boresight and command are both world-space geometry and
@@ -525,7 +579,13 @@ function createGuides(scene, camera, model, indicatorDistance) {
   };
 }
 
-function createToolbar(controls, model, binding, announce, invalidate) {
+function createToolbar(
+  controls: HTMLElement,
+  model: Model,
+  binding: ReturnType<typeof bindCanvas>,
+  announce: (message: string) => void,
+  invalidate: () => void,
+) {
   const { listen, signal } = binding;
   const style = document.createElement('style');
   style.textContent = `
@@ -570,7 +630,12 @@ function createToolbar(controls, model, binding, announce, invalidate) {
     targetControls.append(target);
     return target;
   });
-  function setting(parent, key, name, glyph = key) {
+  function setting(
+    parent: HTMLElement,
+    key: 'gain' | 'damping' | 'yEffectiveness',
+    name: string,
+    glyph: keyof typeof icons = key as keyof typeof icons,
+  ) {
     const label = document.createElement('label');
     label.className = 'gnc-setting';
     label.title = name;
@@ -645,7 +710,7 @@ export function mount({
   invalidate = () => {},
   announce = () => {},
   paused = false,
-}) {
+}: SceneContext<THREE.WebGLRenderer, State>): Scene<State> {
   const model = createModel(state);
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(43, 1, 0.1, 5000);
@@ -654,20 +719,20 @@ export function mount({
     height = 1,
     cameraDistance = 11.1;
   const pitchLimit = (80 * Math.PI) / 180;
-  const wrap = (angle) =>
+  const wrap = (angle: number) =>
     angle >= 0 && angle < turn ? angle : ((angle % turn) + turn) % turn;
-  const clampPitch = (angle) =>
+  const clampPitch = (angle: number) =>
     Math.max(-pitchLimit, Math.min(pitchLimit, angle));
   const view = {
-    yaw: Number.isFinite(state?.view?.yaw) ? wrap(state.view.yaw) : 0,
+    yaw: Number.isFinite(state?.view?.yaw) ? wrap(state!.view.yaw) : 0,
     pitch: Number.isFinite(state?.view?.pitch)
-      ? clampPitch(state.view.pitch)
+      ? clampPitch(state!.view.pitch)
       : 0,
   };
   let viewChanged = true;
   let indicatorBottom = 1;
-  let drag = null,
-    lastTap = null;
+  let drag: Drag | null = null,
+    lastTap: Tap | null = null;
   const vehicle = createSpacecraft(scene);
   const { earth, placeEarth } = createEarth(scene);
   const stars = addStars(scene);
@@ -683,7 +748,7 @@ export function mount({
     earth.traverse((object) => object.layers.set(1));
     stars.layers.set(1);
     scene.children.forEach((object) => {
-      if (object.isLight) object.layers.enable(1);
+      if ((object as THREE.Light).isLight) object.layers.enable(1);
     });
     camera.layers.enable(1);
   }
@@ -714,7 +779,7 @@ export function mount({
     viewChanged = true;
     invalidate();
   }
-  function orbit(dx, dy) {
+  function orbit(dx: number, dy: number) {
     view.yaw = wrap(view.yaw + dx);
     view.pitch = clampPitch(view.pitch + dy);
     applyCamera();
@@ -726,7 +791,7 @@ export function mount({
     applyCamera();
     announce('Camera view restored');
   }
-  function releasePointer(id) {
+  function releasePointer(id: number) {
     try {
       if (canvas.hasPointerCapture?.(id)) canvas.releasePointerCapture(id);
     } catch {
@@ -740,7 +805,7 @@ export function mount({
     canvas.style.cursor = 'grab';
     if (id !== null && id !== undefined) releasePointer(id);
   }
-  function finishPointer(event, cancelled = false) {
+  function finishPointer(event: PointerEvent, cancelled = false) {
     if (!drag || event.pointerId !== drag.id) return;
     if (!cancelled) movePointer(event, true);
     const ended = drag;
@@ -784,7 +849,7 @@ export function mount({
       cancelGesture();
     }
   });
-  function movePointer(event, final = false) {
+  function movePointer(event: PointerEvent, final = false) {
     if (!drag || event.pointerId !== drag.id) return;
     if (!final && drag.type === 'mouse' && event.buttons === 0) {
       finishPointer(event, true);
@@ -823,7 +888,7 @@ export function mount({
     )
       return;
     const step = (Math.PI / 24) * (event.shiftKey ? 2 : 1);
-    const arrows = {
+    const arrows: Record<string, [number, number]> = {
       ArrowLeft: [-step, 0],
       ArrowRight: [step, 0],
       ArrowUp: [0, step],
@@ -836,7 +901,7 @@ export function mount({
     else orbit(...arrows[event.key]);
   });
 
-  function resize(w, h) {
+  function resize(w: number, h: number) {
     if (binding.signal.aborted) return;
     cancelGesture();
     width = Math.max(1, w);
@@ -929,7 +994,7 @@ export function mount({
       renderer.render(scene, camera);
       background.width = canvas.width;
       background.height = canvas.height;
-      context.drawImage(canvas, 0, 0);
+      context!.drawImage(canvas, 0, 0);
       background.hidden = false;
       camera.layers.set(0);
       // Enclose the entire 3D beam, even when it swings toward the camera.

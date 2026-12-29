@@ -1,3 +1,4 @@
 node_modules/
 bradsease/index/public/js/vendor/
 *.lock
+bradsease/index/public/js/**/*.js

@@ -2,3 +2,7 @@
 acme.json*
 
 node_modules/
+
+# Compiled portfolio modules (the pinned library stays in Git).
+/bradsease/index/public/js/**/*.js
+!/bradsease/index/public/js/vendor/**/*.js

@@ -8,14 +8,29 @@ pairs after reviewing the differences.
 
 ## Edit and publish
 
-Edit `index/public` directly. The server publishes this directory without a build
-step or package installation. Server configuration lives outside this repository.
+Edit the portfolio TypeScript in `index/src` and static assets in `index/public`.
+From the repository root with Node.js 24, run
+
+```sh
+npm ci
+npm run build
+```
+
+Rebuild after editing TypeScript. The build runs strict type checking, then
+strips types and formats each module into `index/public/js`. The emitted files
+are ignored by Git. Keep the `.js` extensions on relative imports so the browser
+loads the same native modules and lazy imports. The vendored library stays in
+place. Its type declarations come from the matching version of `@types/three`.
+
+The [deployment workflow](../.github/workflows/deploy.yml) builds and tests
+before syncing `index/public` on beta and main. The server only serves static
+files. Server configuration lives outside this repository.
 Use root-relative HTML asset paths, relative native ES module imports and local
 assets. Keep canonical links on `https://www.bradsease.com`.
 
 ### Local preview
 
-Run this command from the repository root.
+After building, run this command from the repository root.
 
 ```sh
 python3 -m http.server 8080 --bind 127.0.0.1 --directory bradsease/index/public
@@ -75,7 +90,7 @@ Keep the licence notices and attribution comments when you copy the site.
 
 ## Checks
 
-Run both suites from the repository root. Neither requires installing packages.
+Run both suites from the repository root after building. They exercise the files served to visitors.
 
 ```sh
 python3 -B -m unittest discover -s tests -v
@@ -92,27 +107,22 @@ gallery and navigation checks, use `node --test tests/bradsease/shell-navigation
 They run the site's navigation code with simulated browser events and scenes.
 Use the [browser checks](#reproducible-integration-checks) for layout and rendering.
 
-On older Node releases that do not detect native `.js` ES modules automatically,
-use this flag (supported by Node 18.20+ and 20.10+):
-
-```sh
-node --experimental-default-type=module --test tests/bradsease/*.mjs
-```
-
 ## Interactive portfolio
 
-[registry.js](index/public/js/registry.js) defines the gallery and switcher order,
+[registry.ts](index/src/registry.ts) defines the gallery and switcher order,
 names, descriptions, icons, renderers and lazy imports. Each preview uses
-`images/<id>.jpg`. [main.js](index/public/js/main.js) manages history, focus,
+`images/<id>.jpg`. [main.ts](index/src/main.ts) manages history, focus,
 playback, sizing, snapshots and renderer lifetime.
 
 - [Control](index/public/js/scenes/gnc/README.md) uses Three.js for spacecraft pointing.
 - [Astrometry](index/public/js/scenes/telescope/README.md) uses Canvas 2D for exposures.
 - [Missions](design/missions/README.md) uses Three.js for the orbital atlas.
-  Its styles, data, textures and credits live in `js/scenes/missions/`.
+  Its TypeScript data lives in `index/src/scenes/missions/`. Styles, textures
+  and credits live in `index/public/js/scenes/missions/`.
 
 ### Scene contract
 
+The [shared types](index/src/shared/scene.d.ts) describe the scene lifecycle.
 Each scene exports named `mount({ canvas, renderer, controls, signal, state,
 invalidate, announce, paused })`. `controls` is a DOM flex row; append native
 buttons, icon labels and real range inputs. Buttons need accessible names and
@@ -132,7 +142,7 @@ Snapshots should contain plain scenario values, never DOM/GPU objects.
 
 Three.js **0.169.0 (r169)** is pinned in `js/vendor/three/three.module.js`, fetched
 from the published `three@0.169.0` package. Its unmodified MIT license is alongside
-it in `js/vendor/three/LICENSE`. `js/shared/three.js` exports the `THREE` namespace
+it in `js/vendor/three/LICENSE`. [shared/three.ts](index/src/shared/three.ts) exports the `THREE` namespace
 and renderer/resource helpers. The library is loaded only on first entry to a 3D
 experience. Direct 3D switches reuse one renderer/canvas; returning home or opening
 Astrometry disposes it and releases the WebGL context. Pixel ratio is capped at 2.

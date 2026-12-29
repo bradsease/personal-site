@@ -89,3 +89,5 @@ export const missions = {
     url: 'https://science.nasa.gov/mission/icesat-2/',
   },
 };
+
+export type MissionId = keyof typeof missions;

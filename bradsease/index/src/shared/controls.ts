@@ -10,15 +10,20 @@ const paths = {
   play: '<path d="m8 4 12 8-12 8Z"/>',
 };
 
-export function svg(body) {
+export function svg(body: string) {
   return `<svg aria-hidden="true" viewBox="0 0 24 24">${body}</svg>`;
 }
 
-export function icon(name) {
+export function icon(name: keyof typeof paths) {
   return svg(paths[name] || '');
 }
 
-export function button(name, artwork, action, signal) {
+export function button(
+  name: string,
+  artwork: string,
+  action: () => void,
+  signal?: AbortSignal,
+) {
   const element = document.createElement('button');
   element.type = 'button';
   element.setAttribute('aria-label', name);
@@ -28,7 +33,7 @@ export function button(name, artwork, action, signal) {
   return element;
 }
 
-export function updateRangeFill(input) {
+export function updateRangeFill(input: HTMLInputElement) {
   const min = input.min === '' ? 0 : Number(input.min);
   const max = input.max === '' ? 100 : Number(input.max);
   const value = Number(input.value);
@@ -41,14 +46,16 @@ export function updateRangeFill(input) {
 
 // One delegated listener/observer covers controls rebuilt by a scene's toolbar.
 // Calling sync from invalidate also catches programmatic .value assignments.
-export function observeRanges(controls) {
+export function observeRanges(controls: HTMLElement) {
   const sync = () => {
-    for (const input of controls.querySelectorAll('input[type="range"]'))
+    for (const input of controls.querySelectorAll<HTMLInputElement>(
+      'input[type="range"]',
+    ))
       updateRangeFill(input);
   };
-  const onInput = (event) => {
-    if (event.target.matches('input[type="range"]'))
-      updateRangeFill(event.target);
+  const onInput = (event: Event) => {
+    if ((event.target as HTMLInputElement).matches('input[type="range"]'))
+      updateRangeFill(event.target as HTMLInputElement);
   };
   controls.addEventListener('input', onInput);
   controls.addEventListener('change', onInput);

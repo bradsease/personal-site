@@ -8,17 +8,29 @@ const paths = {
   moon: 'M20 15a9 9 0 0 1-11-12 9.4 9.4 0 1 0 11 12Z',
   l2: 'M3 12h18M15 2a4.5 10 0 1 0 .01 0ZM2 12a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
 };
-export function tool(label, glyph, action, text = '') {
+export function tool(
+  label: string,
+  glyph: keyof typeof paths,
+  action: () => void,
+  text = '',
+) {
   return button(label, svg(`<path d="${paths[glyph]}"/>`) + text, action);
 }
-export function element(parent, className, tag = 'div') {
+export function element<K extends keyof HTMLElementTagNameMap = 'div'>(
+  parent: ParentNode,
+  className: string,
+  tag: K = 'div' as K,
+) {
   const node = document.createElement(tag);
   node.className = className;
   parent.append(node);
   return node;
 }
-export function drag({ canvas, signal }, move) {
-  let start;
+export function drag(
+  { canvas, signal }: { canvas: HTMLCanvasElement; signal: AbortSignal },
+  move: (x: number, y: number) => void,
+) {
+  let start: PointerEvent | null;
   canvas.style.cursor = 'grab';
   canvas.addEventListener(
     'pointerdown',

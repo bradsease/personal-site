@@ -1,7 +1,7 @@
 // TDRS-13 (NORAD 42915), extracted from the SGP4 snapshot in a839970.
 // One sidereal day from 2026-12-27 00:00 UTC. Inertial km with X aligned
 // to Greenwich at the start, before the atlas applies Earth rotation.
-export const samples = [
+export const samples: [number, number, number][] = [
   [41204, -8451, 2540],
   [41344, -7728, 2550],
   [41472, -7003, 2559],
