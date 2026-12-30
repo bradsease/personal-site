@@ -1,4 +1,16 @@
+import type { SceneModule } from './shared/scene.js';
+import type { WebGLRenderer } from 'three';
 import { icon } from './shared/controls.js';
+
+type Experience = {
+  id: string;
+  accessibleName: string;
+  description: string;
+  icon: string;
+} & (
+  | { renderer: 'three'; load(): Promise<SceneModule<WebGLRenderer>> }
+  | { renderer: '2d'; load(): Promise<SceneModule<CanvasRenderingContext2D>> }
+);
 
 // Each entry is independent: a failed import never disables the other entries.
 export const experiences = [
@@ -29,4 +41,4 @@ export const experiences = [
     renderer: 'three',
     load: () => import('./scenes/missions/index.js'),
   },
-];
+] as const satisfies readonly Experience[];

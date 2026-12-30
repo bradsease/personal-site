@@ -1,7 +1,7 @@
 // The shell's sole requestAnimationFrame owner. Paused input gets one still frame.
-export function createClock(step) {
+export function createClock(step: (dt: number, dirty: boolean) => void) {
   let frame = 0;
-  let last = null;
+  let last: number | null = null;
   let running = false;
   let continuous = false;
   let dirty = true;
@@ -9,7 +9,7 @@ export function createClock(step) {
     if (running && !document.hidden && !frame)
       frame = requestAnimationFrame(tick);
   }
-  function tick(now) {
+  function tick(now: number) {
     frame = 0;
     if (!running || document.hidden) {
       last = null;
@@ -24,14 +24,14 @@ export function createClock(step) {
     if (continuous || dirty) schedule();
   }
   return {
-    start(animate) {
+    start(animate: boolean) {
       running = true;
       continuous = animate;
       last = null;
       dirty = true;
       schedule();
     },
-    pause(value) {
+    pause(value: boolean) {
       continuous = !value;
       last = null;
       if (running) schedule();

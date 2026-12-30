@@ -1,5 +1,21 @@
+import type { MissionId } from './data.js';
 import { samples as tdrs13 } from './tdrs13.js';
 import * as forecast from './forecast.js';
+
+export type ForecastId = Exclude<keyof typeof forecast, 'start'>;
+interface CircularOrbit {
+  body: typeof earth;
+  radius: number;
+  altitude: number;
+  inclination: number;
+  node: number;
+  phase: number;
+  period: number;
+  samples?: never;
+}
+type Orbit =
+  | CircularOrbit
+  | { samples: number[][]; altitude: number; inclination: number };
 
 export const earth = { radius: 6378.137, mu: 398600.4418, rotation: 86164.09 };
 export const moon = { radius: 1737.4, mu: 4902.8, rotation: 27.32166 * 86400 };
@@ -9,7 +25,13 @@ export const rad = Math.PI / 180;
 // Nominal circular mission configurations, not elements at a common epoch.
 // Node and phase are angles in an illustrative equatorial frame initially
 // aligned with the prime meridian. Model the original A-Train geometry.
-function circle(body, altitude, inclination, node, phase) {
+function circle(
+  body: typeof earth,
+  altitude: number,
+  inclination: number,
+  node: number,
+  phase: number,
+): CircularOrbit {
   const radius = body.radius + altitude;
   const period = tau * Math.sqrt(radius ** 3 / body.mu);
   return { body, radius, altitude, inclination, node, phase, period };
@@ -34,11 +56,11 @@ export const orbits = {
   goes17: circle(earth, geoAltitude, 0, -137, 0),
   tdrs13: { samples: tdrs13, altitude: 35786, inclination: 3.53 },
   lro: circle(moon, 50, 90, -48, 65),
-};
+} satisfies Record<Exclude<MissionId, ForecastId>, Orbit>;
 
 // Standard right-handed equatorial axes, in km. Phase increases in the
 // orbital plane, so inclinations over 90° yield retrograde ground motion.
-export function position(orbit, seconds) {
+export function position(orbit: Orbit, seconds: number) {
   if (orbit.samples) {
     const fraction = (seconds % earth.rotation) / earth.rotation;
     return interpolate(orbit.samples, fraction * (orbit.samples.length - 1));
@@ -58,20 +80,20 @@ export function position(orbit, seconds) {
 
 export const days = forecast.earth.length - 1;
 export const epoch = Date.parse(forecast.start);
-export function atDay(id, day) {
+export function atDay(id: ForecastId, day: number) {
   return interpolate(forecast[id], day);
 }
 
-function interpolate(values, index) {
+function interpolate(values: number[][], index: number) {
   const i = Math.min(Math.floor(index), values.length - 2);
   return values[i].map(
     (value, j) => value + (index - i) * (values[i + 1][j] - value),
   );
 }
 
-export function trajectory(id) {
-  const orbit = orbits[id];
-  if (!orbit) return forecast[id];
+export function trajectory(id: MissionId | ForecastId) {
+  const orbit = orbits[id as keyof typeof orbits] as Orbit | undefined;
+  if (!orbit) return forecast[id as ForecastId];
   if (orbit.samples) return orbit.samples;
   return Array.from({ length: 361 }, (_, i) =>
     position(orbit, (orbit.period * i) / 360),

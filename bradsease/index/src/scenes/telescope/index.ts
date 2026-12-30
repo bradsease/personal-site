@@ -1,3 +1,11 @@
+import type { Scene, SceneContext } from '../../shared/scene.js';
+import type {
+  Frame,
+  ExposureState,
+  Workspace,
+  SampleStorage,
+  Samples,
+} from './model.js';
 import { bindCanvas } from '../../shared/canvas.js';
 import { svg, updateRangeFill } from '../../shared/controls.js';
 import {
@@ -37,7 +45,10 @@ export function mount({
   invalidate = () => {},
   announce = () => {},
   paused = false,
-}) {
+}: SceneContext<
+  CanvasRenderingContext2D,
+  Partial<ExposureState>
+>): Scene<ExposureState> {
   const model = new ExposureModel(state);
   const document = controls.ownerDocument;
   const view = document.defaultView;
@@ -53,13 +64,17 @@ export function mount({
   let width = 1,
     height = 1,
     ratio = 1;
-  const workspace = {},
-    sampleStorage = {};
-  let detectorImage, backgroundMap, samples, capturedFrame, developedNoise;
+  const workspace: Workspace = {},
+    sampleStorage: SampleStorage = {};
+  let detectorImage: ImageData | null,
+    backgroundMap: Float32Array | null,
+    samples: Samples | null,
+    capturedFrame: Frame | null,
+    developedNoise: number | null;
 
   let lastWall = now(),
     lastStep = 1 / 60;
-  let pointer = null;
+  let pointer: { id: number; x: number; y: number } | null = null;
   const manual = { ...model.camera };
   const root = document.createElement('div');
   root.className = 'telescope-tools';
@@ -78,10 +93,11 @@ export function mount({
     </label>
     <span data-progress role="progressbar" aria-label="Exposure progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" class="sr-only"></span>`;
   controls.append(root);
-  const exposureInput = root.querySelector('[data-exposure]');
-  const noiseInput = root.querySelector('[data-noise]');
-  const progress = root.querySelector('[data-progress]');
-  const ring = root.querySelector('.progress-value');
+  const exposureInput =
+    root.querySelector<HTMLInputElement>('[data-exposure]')!;
+  const noiseInput = root.querySelector<HTMLInputElement>('[data-noise]')!;
+  const progress = root.querySelector<HTMLElement>('[data-progress]')!;
+  const ring = root.querySelector<SVGCircleElement>('.progress-value')!;
   exposureInput.value = String(
     Math.round((100 * Math.log(model.exposure / 0.01)) / Math.log(400)),
   );
@@ -96,7 +112,7 @@ export function mount({
 
   // Never append a second visible canvas or own an animation loop.
   const imageCanvas = document.createElement('canvas');
-  const imageContext = imageCanvas.getContext('2d');
+  const imageContext = imageCanvas.getContext('2d')!;
 
   listen(exposureInput, 'input', () => {
     model.setExposure(0.01 * 400 ** (Number(exposureInput.value) / 100));
@@ -145,7 +161,7 @@ export function mount({
     }
     event.preventDefault();
   });
-  const releasePointer = (event) => {
+  const releasePointer = (event: PointerEvent) => {
     if (pointer?.id !== event.pointerId) return;
     if (canvas.hasPointerCapture?.(event.pointerId))
       canvas.releasePointerCapture(event.pointerId);
@@ -157,7 +173,7 @@ export function mount({
     pointer = null;
   });
   listen(canvas, 'keydown', (event) => {
-    const moves = {
+    const moves: Record<string, [number, number]> = {
       ArrowLeft: [-1, 0],
       ArrowRight: [1, 0],
       ArrowUp: [0, -1],
@@ -175,7 +191,7 @@ export function mount({
   function now() {
     return view?.performance?.now?.() ?? 0;
   }
-  function durationText(value) {
+  function durationText(value: number) {
     return value < 1
       ? `${Math.round(value * 1000)} milliseconds`
       : `${Number(value.toFixed(2))} seconds`;
@@ -214,7 +230,7 @@ export function mount({
     );
   }
 
-  function resize(w, h, pixelRatio = 1) {
+  function resize(w: number, h: number, pixelRatio = 1) {
     width = Math.max(1, w);
     height = Math.max(1, h);
     ratio = Math.max(1, Math.min(2, pixelRatio));
@@ -223,7 +239,7 @@ export function mount({
     capturedFrame = null;
     invalidate();
   }
-  function update(dt) {
+  function update(dt: number) {
     if (localSignal.aborted || isPaused || document.hidden) return false;
     const completed = model.advance(dt);
     lastWall = now();
@@ -255,21 +271,21 @@ export function mount({
     if (developedNoise !== noise) {
       if (noise > 0)
         samples ??= detectorSamples(
-          workspace.signal.length,
+          workspace.signal!.length,
           (model.seed ^ Math.imul(frame.serial + 1, 0x9e3779b1)) >>> 0,
           sampleStorage,
         );
       developFrame(
-        workspace.signal,
+        workspace.signal!,
         samples,
         imageCanvas.width,
         imageCanvas.height,
         noise,
-        backgroundMap,
-        detectorImage.data,
+        backgroundMap!,
+        detectorImage!.data,
         frameGain(frame.duration),
       );
-      imageContext.putImageData(detectorImage, 0, 0);
+      imageContext.putImageData(detectorImage!, 0, 0);
       developedNoise = noise;
     }
   }
@@ -310,7 +326,7 @@ export function mount({
     context.stroke();
     updateProgress();
   }
-  function setPaused(value) {
+  function setPaused(value: boolean) {
     const next = Boolean(value);
     if (next === isPaused) return;
     isPaused = next;

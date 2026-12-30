@@ -1,9 +1,90 @@
+interface Point {
+  x: number;
+  y: number;
+}
+interface TimedPoint extends Point {
+  time: number;
+}
+interface Source extends Point {
+  id: number;
+  kind: 'star' | 'satellite';
+  vx: number;
+  vy: number;
+  flux: number;
+  modulation: number;
+  phase: number;
+  period: number;
+}
+export interface Frame {
+  serial: number;
+  seed: number;
+  start: number;
+  end: number;
+  duration: number;
+  path: TimedPoint[];
+}
+export interface ExposureState {
+  seed: number;
+  exposure: number;
+  noise: number;
+  time: number;
+  camera: Point;
+  serial: number;
+  activeDuration: number;
+  start: number;
+  path: TimedPoint[];
+  frame: Frame;
+  queue: TimedPoint[];
+}
+interface PsfTable {
+  radius: number;
+  count: number;
+  kernels: Float64Array[];
+}
+interface Kernel {
+  x: Int32Array;
+  y: Int32Array;
+  offset: Int32Array;
+  value: Float32Array;
+}
+interface Track {
+  path: TimedPoint[];
+  distance: number;
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
+  phases: Map<number, Kernel>;
+  dense?: Float64Array | null;
+  sparse?: Map<number, number>;
+  touched?: number[];
+}
+interface BackgroundProfile {
+  photons: Float32Array;
+  root: Float32Array;
+  paletteBase: Uint16Array;
+  clean: Uint32Array;
+}
+export interface Workspace {
+  signal?: Float32Array | null;
+  minStarFlux?: number;
+}
+export interface Samples {
+  shot: Float32Array;
+  read: Float32Array;
+}
+export type SampleStorage = { [key in keyof Samples]?: Float32Array | null };
+
 // Detector-independent, deterministic exposure clock. All times are active seconds.
 export const FIELD = { width: 2400, height: 1800 };
 export const DEFAULT_EXPOSURE = 0.65;
 export const DEFAULT_NOISE = 0.36;
 
-export function detectorDimensions(width, height, duration) {
+export function detectorDimensions(
+  width: number,
+  height: number,
+  duration: number,
+) {
   const nativeScale = Math.min(1, 1000 / width, 760 / height);
   // Keep the default image fine-grained; very fast shutters trade detector
   // sampling density, not captures or motion history, for a refresh-sized cost.
@@ -16,7 +97,7 @@ export function detectorDimensions(width, height, duration) {
   };
 }
 
-export function random(seed) {
+export function random(seed: number) {
   let value = seed >>> 0;
   return () => {
     value += 0x6d2b79f5;
@@ -27,11 +108,11 @@ export function random(seed) {
   };
 }
 
-export function makeSources(seed = 631) {
+export function makeSources(seed = 631): Source[] {
   const rng = random(seed);
   const stars = Array.from({ length: 1900 }, (_, id) => ({
     id,
-    kind: 'star',
+    kind: 'star' as const,
     x: (rng() - 0.5) * FIELD.width,
     y: (rng() - 0.5) * FIELD.height,
     vx: 0,
@@ -78,21 +159,21 @@ export function makeSources(seed = 631) {
   satellites.forEach((source, id) =>
     Object.assign(source, { id: stars.length + id, kind: 'satellite' }),
   );
-  return [...stars, ...satellites];
+  return [...stars, ...(satellites as Source[])];
 }
 
-export function wrap(value, period) {
+export function wrap(value: number, period: number) {
   return ((((value + period / 2) % period) + period) % period) - period / 2;
 }
 
-export function sourcePosition(source, time, camera) {
+export function sourcePosition(source: Source, time: number, camera: Point) {
   return {
     x: wrap(source.x + source.vx * time - camera.x, FIELD.width),
     y: wrap(source.y + source.vy * time - camera.y, FIELD.height),
   };
 }
 
-export function sourceFlux(source, time) {
+export function sourceFlux(source: Source, time: number) {
   return (
     source.flux *
     (1 +
@@ -101,24 +182,37 @@ export function sourceFlux(source, time) {
   );
 }
 
-const clamp = (n, low, high) => Math.max(low, Math.min(high, n));
-const cameraCopy = ({ x, y }) => ({ x, y });
+const clamp = (n: number, low: number, high: number) =>
+  Math.max(low, Math.min(high, n));
+const cameraCopy = ({ x, y }: Point) => ({ x, y });
 
 export class ExposureModel {
-  constructor(state = {}) {
+  declare seed: number;
+  declare sources: Source[];
+  declare exposure: number;
+  declare noise: number;
+  declare time: number;
+  declare camera: Point;
+  declare serial: number;
+  declare queue: TimedPoint[];
+  declare activeDuration: number;
+  declare start: number;
+  declare path: TimedPoint[];
+  declare frame: Frame;
+  constructor(state: Partial<ExposureState> = {}) {
     state = state && typeof state === 'object' ? state : {};
-    this.seed = Number.isFinite(state.seed) ? state.seed >>> 0 : 631;
+    this.seed = Number.isFinite(state.seed) ? state.seed! >>> 0 : 631;
     this.sources = makeSources(this.seed);
     this.exposure = DEFAULT_EXPOSURE;
     this.noise = DEFAULT_NOISE;
     this.setExposure(state.exposure);
     this.setNoise(state.noise);
-    this.time = Number.isFinite(state.time) ? state.time : 0;
+    this.time = Number.isFinite(state.time) ? state.time! : 0;
     this.camera = {
-      x: Number.isFinite(state.camera?.x) ? state.camera.x : 0,
-      y: Number.isFinite(state.camera?.y) ? state.camera.y : 0,
+      x: Number.isFinite(state.camera?.x) ? state.camera!.x : 0,
+      y: Number.isFinite(state.camera?.y) ? state.camera!.y : 0,
     };
-    this.serial = Number.isFinite(state.serial) ? state.serial : 0;
+    this.serial = Number.isFinite(state.serial) ? state.serial! : 0;
     this.queue = Array.isArray(state.queue)
       ? state.queue.filter(validPoint).map((point) => ({ ...point }))
       : [];
@@ -143,26 +237,26 @@ export class ExposureModel {
       Number.isFinite(state.start) &&
       Array.isArray(state.path) &&
       state.path.length &&
-      state.start <= this.time &&
-      this.time - state.start < state.activeDuration &&
-      state.activeDuration >= 0.01
+      state.start! <= this.time &&
+      this.time - state.start! < state.activeDuration! &&
+      state.activeDuration! >= 0.01
     ) {
-      this.activeDuration = clamp(state.activeDuration, 0.01, 4);
-      this.start = state.start;
+      this.activeDuration = clamp(state.activeDuration!, 0.01, 4);
+      this.start = state.start!;
       this.path = state.path.filter(validPoint).map((point) => ({ ...point }));
       if (!this.path.length) this.path = [{ time: this.time, ...this.camera }];
     }
   }
 
-  setExposure(seconds) {
-    if (Number.isFinite(seconds)) this.exposure = clamp(seconds, 0.01, 4);
+  setExposure(seconds?: number) {
+    if (Number.isFinite(seconds)) this.exposure = clamp(seconds!, 0.01, 4);
   }
 
-  setNoise(value) {
-    if (Number.isFinite(value)) this.noise = clamp(value, 0, 1);
+  setNoise(value?: number) {
+    if (Number.isFinite(value)) this.noise = clamp(value!, 0, 1);
   }
 
-  recordCamera(x, y, time = this.time) {
+  recordCamera(x: number, y: number, time = this.time) {
     if (![x, y, time].every(Number.isFinite)) return;
     const previous = this.queue.at(-1);
     this.queue.push({
@@ -173,7 +267,7 @@ export class ExposureModel {
     this.camera = { x, y };
   }
 
-  advance(dt) {
+  advance(dt: number) {
     if (!Number.isFinite(dt) || dt <= 0) return false;
     const remaining = this.start + this.activeDuration - this.time;
     // Never drop captures. Very short shutters slow simulation to one per refresh.
@@ -196,7 +290,7 @@ export class ExposureModel {
           duration: this.activeDuration,
           path: this.path.map((point) => ({ ...point })),
         };
-        const camera = this.path.at(-1);
+        const camera = this.path.at(-1)!;
         this.start = this.time;
         this.activeDuration = this.exposure;
         this.path = [{ time: this.time, x: camera.x, y: camera.y }];
@@ -208,15 +302,15 @@ export class ExposureModel {
     return completed;
   }
 
-  appendUntil(end) {
+  appendUntil(end: number) {
     while (this.queue.length && this.queue[0].time <= end) {
-      const point = this.queue.shift();
+      const point = this.queue.shift()!;
       this.path.push({
         ...point,
-        time: Math.max(this.path.at(-1).time, point.time),
+        time: Math.max(this.path.at(-1)!.time, point.time),
       });
     }
-    const last = this.path.at(-1);
+    const last = this.path.at(-1)!;
     const next = this.queue[0];
     if (next && next.time > last.time) {
       const fraction = clamp((end - last.time) / (next.time - last.time), 0, 1);
@@ -230,9 +324,9 @@ export class ExposureModel {
     }
     // Bound stationary histories, preserving every turn/reversal.
     while (this.path.length >= 3) {
-      const a = this.path.at(-3),
-        b = this.path.at(-2),
-        c = this.path.at(-1);
+      const a = this.path.at(-3)!,
+        b = this.path.at(-2)!,
+        c = this.path.at(-1)!;
       if (a.x !== b.x || b.x !== c.x || a.y !== b.y || b.y !== c.y) break;
       this.path.splice(-2, 1);
     }
@@ -242,7 +336,7 @@ export class ExposureModel {
     return clamp((this.time - this.start) / this.activeDuration, 0, 1);
   }
 
-  snapshot() {
+  snapshot(): ExposureState {
     return {
       seed: this.seed,
       exposure: this.exposure,
@@ -259,34 +353,32 @@ export class ExposureModel {
   }
 }
 
-function validPoint(point) {
+function validPoint(point: TimedPoint) {
   return point && [point.time, point.x, point.y].every(Number.isFinite);
 }
 
-function validFrame(frame) {
-  return (
-    frame &&
+function validFrame(frame?: Frame): frame is Frame {
+  return (frame &&
     [frame.serial, frame.seed, frame.start, frame.end, frame.duration].every(
       Number.isFinite,
     ) &&
     frame.duration > 0 &&
     Array.isArray(frame.path) &&
     frame.path.length >= 2 &&
-    frame.path.every(validPoint)
-  );
+    frame.path.every(validPoint))!;
 }
 
-function copyFrame(frame) {
+function copyFrame(frame: Frame) {
   return { ...frame, path: frame.path.map((point) => ({ ...point })) };
 }
 
-const psfTables = new Map();
+const psfTables = new Map<number, PsfTable>();
 // Quarter-detector-pixel positioning bounds the cache at 16 common kernels.
 // The PSF itself is still sampled at 1/64 pixel for every source's trajectory.
 const SOURCE_PHASES = 4;
-function psfTable(scale) {
+function psfTable(scale: number) {
   const sigma = Math.max(0.58, 0.8 * scale);
-  if (psfTables.has(sigma)) return psfTables.get(sigma);
+  if (psfTables.has(sigma)) return psfTables.get(sigma)!;
   const radius = Math.ceil(sigma * 3),
     count = radius * 2 + 2;
   const kernels = Array.from({ length: 64 }, (_, phase) => {
@@ -302,12 +394,18 @@ function psfTable(scale) {
     return kernel;
   });
   const table = { radius, count, kernels };
-  if (psfTables.size >= 4) psfTables.delete(psfTables.keys().next().value);
+  if (psfTables.size >= 4) psfTables.delete(psfTables.keys().next().value!);
   psfTables.set(sigma, table);
   return table;
 }
 
-function trajectory(frame, vx, vy, scale, radius) {
+function trajectory(
+  frame: Frame,
+  vx: number,
+  vy: number,
+  scale: number,
+  radius: number,
+): Track {
   const origin = frame.path[0];
   const path = frame.path.map((point) => ({
     time: point.time,
@@ -335,23 +433,29 @@ function trajectory(frame, vx, vy, scale, radius) {
     right: Math.ceil(right) + radius + 2,
     top: Math.floor(top) - radius - 1,
     bottom: Math.ceil(bottom) + radius + 2,
-    phases: new Map(),
+    phases: new Map<number, Kernel>(),
   };
 }
 
 // Integrate one sparse path kernel for each *identical* velocity and source
 // subpixel phase. Stars share their camera trajectory; spacecraft do not borrow
 // it unless their angular velocity is exactly the same. Turns are never merged.
-function pathKernel(track, phaseX, phaseY, psf, detectorWidth) {
+function pathKernel(
+  track: Track,
+  phaseX: number,
+  phaseY: number,
+  psf: PsfTable,
+  detectorWidth: number,
+) {
   const key = phaseX + phaseY * SOURCE_PHASES;
-  if (track.phases.has(key)) return track.phases.get(key);
+  if (track.phases.has(key)) return track.phases.get(key)!;
   const stride = track.right - track.left + 1,
     rows = track.bottom - track.top + 1;
   if (track.dense === undefined)
     track.dense =
       stride * rows <= 1000000 ? new Float64Array(stride * rows) : null;
   const dense = track.dense;
-  const sparse = dense ? null : (track.sparse ||= new Map());
+  const sparse = dense ? null : (track.sparse ||= new Map<number, number>());
   const touched = (track.touched ||= []);
   touched.length = 0;
   const { count, radius, kernels } = psf;
@@ -383,8 +487,8 @@ function pathKernel(track, phaseX, phaseY, psf, detectorWidth) {
             if (dense[index] === 0) touched.push(index);
             dense[index] += value;
           } else {
-            if (!sparse.has(index)) touched.push(index);
-            sparse.set(index, (sparse.get(index) || 0) + value);
+            if (!sparse!.has(index)) touched.push(index);
+            sparse!.set(index, (sparse!.get(index) || 0) + value);
           }
         }
       }
@@ -400,7 +504,7 @@ function pathKernel(track, phaseX, phaseY, psf, detectorWidth) {
     x[i] = (index % stride) + track.left;
     y[i] = Math.floor(index / stride) + track.top;
     offset[i] = x[i] + y[i] * detectorWidth;
-    value[i] = dense ? dense[index] : sparse.get(index);
+    value[i] = dense ? dense[index] : sparse!.get(index)!;
     if (dense) dense[index] = 0;
   }
   sparse?.clear();
@@ -411,7 +515,13 @@ function pathKernel(track, phaseX, phaseY, psf, detectorWidth) {
 
 // All sources use the same normalized Gaussian PSF and one shared photon scale.
 // The optional workspace only reuses storage; it never changes the model.
-export function integrateFrame(frame, sources, width, height, workspace = {}) {
+export function integrateFrame(
+  frame: Frame,
+  sources: Source[],
+  width: number,
+  height: number,
+  workspace: Workspace = {},
+) {
   const length = width * height;
   const signal =
     workspace.signal?.length === length
@@ -421,7 +531,7 @@ export function integrateFrame(frame, sources, width, height, workspace = {}) {
   signal.fill(0);
   const scale = Math.min(width, height) / 640,
     psf = psfTable(scale);
-  const groups = new Map();
+  const groups = new Map<string, Track>();
   const origin = frame.path[0];
   const periodX = FIELD.width * scale,
     periodY = FIELD.height * scale;
@@ -505,7 +615,11 @@ const NORMAL = Float32Array.from({ length: 4096 }, (_, i) => {
   );
 });
 
-export function detectorSamples(length, seed, storage = {}) {
+export function detectorSamples(
+  length: number,
+  seed: number,
+  storage: SampleStorage = {},
+): Samples {
   const shot =
     storage.shot?.length === length ? storage.shot : new Float32Array(length);
   const read =
@@ -521,10 +635,10 @@ export function detectorSamples(length, seed, storage = {}) {
     shot[i] = NORMAL[bits & 4095];
     read[i] = NORMAL[(bits >>> 12) & 4095];
   }
-  return storage;
+  return storage as Samples;
 }
 
-const backgroundProfiles = new WeakMap();
+const backgroundProfiles = new WeakMap<Float32Array, BackgroundProfile>();
 const PALETTE_WIDTH = 768;
 // Color depends only on radial background and developed luminance. Quantizing
 // the very subtle falloff to 64 levels is below an 8-bit color step, and lets
@@ -540,8 +654,8 @@ const detectorPalette = Uint32Array.from(
     return (0xff000000 | (b << 16) | (g << 8) | r) >>> 0;
   },
 );
-function backgroundProfile(map) {
-  if (backgroundProfiles.has(map)) return backgroundProfiles.get(map);
+function backgroundProfile(map: Float32Array) {
+  if (backgroundProfiles.has(map)) return backgroundProfiles.get(map)!;
   const length = map.length;
   const photons = new Float32Array(length),
     root = new Float32Array(length);
@@ -558,7 +672,7 @@ function backgroundProfile(map) {
   return profile;
 }
 
-export function detectorBackground(width, height) {
+export function detectorBackground(width: number, height: number) {
   return Float32Array.from({ length: width * height }, (_, i) => {
     const x = (i % width) / width - 0.5,
       y = Math.floor(i / width) / height - 0.5;
@@ -570,35 +684,35 @@ const TONE = Float32Array.from(
   { length: 32768 },
   (_, i) => 220 * (1 - Math.exp(-i / (64 * 24))),
 );
-const defaultBackgrounds = new Map();
-function defaultBackground(width, height) {
+const defaultBackgrounds = new Map<string, Float32Array>();
+function defaultBackground(width: number, height: number) {
   const key = `${width},${height}`;
-  if (defaultBackgrounds.has(key)) return defaultBackgrounds.get(key);
+  if (defaultBackgrounds.has(key)) return defaultBackgrounds.get(key)!;
   const result = detectorBackground(width, height);
   if (defaultBackgrounds.size >= 2)
-    defaultBackgrounds.delete(defaultBackgrounds.keys().next().value);
+    defaultBackgrounds.delete(defaultBackgrounds.keys().next().value!);
   defaultBackgrounds.set(key, result);
   return result;
 }
 const LITTLE_ENDIAN =
   new Uint8Array(new Uint32Array([0x01020304]).buffer)[0] === 4;
-const pixelViews = new WeakMap();
+const pixelViews = new WeakMap<Uint8ClampedArray, Uint32Array>();
 
 // One gain for the entire frame, including photon/read noise, not per-source
 // boosts. Short shutters retain useful point-source contrast without changing
 // their optical profile or the time-integrated photon signal.
-export function frameGain(duration) {
+export function frameGain(duration: number) {
   return Math.max(1, Math.sqrt(DEFAULT_EXPOSURE / Math.max(0.01, duration)));
 }
 
 export function developFrame(
-  signal,
-  samples,
-  width,
-  height,
-  noise,
+  signal: Float32Array,
+  samples: Samples | null,
+  width: number,
+  height: number,
+  noise: number,
   backgroundMap = defaultBackground(width, height),
-  target,
+  target?: Uint8ClampedArray,
   gain = 1,
 ) {
   const pixels =
@@ -615,7 +729,7 @@ export function developFrame(
     pixelViews.set(pixels, words);
   }
   // Only unaligned buffers or big-endian platforms need individual channels.
-  function writeChannels(i, light) {
+  function writeChannels(i: number, light: number) {
     const red = Math.fround(11 + backgroundMap[i] * 9);
     pixels[i * 4] = red + light;
     pixels[i * 4 + 1] = red + 2 + light;
@@ -645,8 +759,8 @@ export function developFrame(
     const deviation =
       strength *
         (source === 0 ? root[i] : Math.sqrt(photons)) *
-        samples.shot[i] +
-      readStrength * samples.read[i];
+        samples!.shot[i] +
+      readStrength * samples!.read[i];
     const measured = Math.max(0, photons + deviation);
     const tone = Math.round((measured - background) * gain * 64);
     const light = TONE[tone <= 0 ? 0 : tone >= 32767 ? 32767 : tone];

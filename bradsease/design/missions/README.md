@@ -37,7 +37,7 @@ GOES East and West slots at 75.2° W and 137° W. The two GOES spacecraft share
 one equatorial ring.
 
 TDRS-13 (NORAD 42915) is part of NASA’s Tracking and Data Relay Satellite System.
-Its [archived track](../../index/public/js/scenes/missions/tdrs13.js) uses the TDRS-13 samples from commit `a839970`,
+Its [archived track](../../index/src/scenes/missions/tdrs13.ts) uses the TDRS-13 samples from commit `a839970`,
 which also contains the source elements and SGP4 generator. The atlas replays
 one sidereal day starting at 00:00 UTC on December 27, 2026. Positions are
 interpolated between samples in an inertial frame aligned with Greenwich at
@@ -46,7 +46,7 @@ caption reports mean altitude and the catalog inclination for this snapshot.
 
 ## Sun–Earth L2
 
-[forecast.js](../../index/public/js/scenes/missions/forecast.js) contains daily geometric positions from
+[forecast.ts](../../index/src/scenes/missions/forecast.ts) contains daily geometric positions from
 [JPL Horizons](https://ssd.jpl.nasa.gov/horizons/app.html), retrieved
 December 26, 2026. These are predictions for February 1, 2027 through
 February 1, 2028, sampled at midnight TDB. This interval lies inside both
@@ -64,8 +64,8 @@ assumed for either telescope.
 
 To regenerate the data, run `python3 bradsease/design/missions/horizons.py`
 with Python 3.12+ and network access. Horizons revises its forecasts and
-coverage over time. The atlas uses the checked-in snapshot.
+coverage over time. The atlas uses the checked-in snapshot. Run `npm run build` after updating it.
 
 Run `node --test tests/bradsease/atlas-orbits.mjs` for geometry and forecast
 checks. See [texture credits](../../index/public/js/scenes/missions/textures/credits.txt) for Solar System Scope
-licensing and [data.js](../../index/public/js/scenes/missions/data.js) for the mission sources.
+licensing and [data.ts](../../index/src/scenes/missions/data.ts) for the mission sources.

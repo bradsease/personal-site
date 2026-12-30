@@ -283,7 +283,7 @@ class StaticSiteTests(unittest.TestCase):
             css, r"a:focus-visible\s*\{[^}]*outline:\s*2px solid var\(--accent\)"
         )
 
-    def test_no_generator_or_package_install_is_needed(self):
+    def test_public_directories_are_self_contained(self):
         for site in SITES:
             with self.subTest(site=site):
                 self.assertFalse((public(site).parent / "dev").exists())
@@ -296,6 +296,24 @@ class StaticSiteTests(unittest.TestCase):
                         all(p.is_relative_to(public(site) / "js") for p in scripts)
                     )
                 self.assertEqual(list(public(site).rglob("package*.json")), [])
+                self.assertEqual(list(public(site).rglob("*.ts")), [])
+                self.assertEqual(list(public(site).rglob("*.map")), [])
+
+    def test_brad_build_preserves_native_module_paths(self):
+        source = public("bradsease").parent / "src"
+        output = public("bradsease") / "js"
+        expected = {
+            path.relative_to(source).with_suffix(".js")
+            for path in source.rglob("*.ts")
+            if not path.name.endswith(".d.ts")
+        }
+        published = {
+            path.relative_to(output)
+            for path in output.rglob("*.js")
+            if not path.is_relative_to(output / "vendor")
+        }
+        self.assertIn(Path("main.js"), expected)
+        self.assertEqual(published, expected)
 
     def test_brad_module_boundary_and_local_library(self):
         base = public("bradsease") / "js"

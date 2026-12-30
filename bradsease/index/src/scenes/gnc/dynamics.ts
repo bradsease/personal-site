@@ -1,3 +1,18 @@
+export interface MotionState {
+  attitude: number[];
+  omega: number[];
+  target: number;
+  gain: number;
+  damping: number;
+  yEffectiveness: number;
+  time: number;
+  dwell: number;
+  accumulator: number;
+  targetElapsed: number;
+}
+export interface Model extends MotionState {
+  locked: boolean;
+}
 // Body-to-world unit quaternions, body angular rates, seconds and radians.
 // Kept independent of rendering so the physical and lock criteria are testable.
 export const STEP = 1 / 120;
@@ -8,16 +23,17 @@ export const LIMITS = Object.freeze({
   relativeRate: 0.035,
   dwell: 0.4,
 });
-export const dot = (a, b) => a.reduce((sum, value, i) => sum + value * b[i], 0);
-export const length = (a) => Math.hypot(...a);
-export const normalize = (a) => {
+export const dot = (a: number[], b: number[]) =>
+  a.reduce((sum, value, i) => sum + value * b[i], 0);
+export const length = (a: number[]) => Math.hypot(...a);
+export const normalize = (a: number[]) => {
   const magnitude = length(a);
   return magnitude > 1e-12
     ? a.map((value) => value / magnitude)
     : a.map(() => 0);
 };
-export const conjugate = (q) => [-q[0], -q[1], -q[2], q[3]];
-export function multiply(a, b) {
+export const conjugate = (q: number[]) => [-q[0], -q[1], -q[2], q[3]];
+export function multiply(a: number[], b: number[]) {
   const [x, y, z, w] = a,
     [X, Y, Z, W] = b;
   return [
@@ -27,21 +43,21 @@ export function multiply(a, b) {
     w * W - x * X - y * Y - z * Z,
   ];
 }
-export function rotate(q, v) {
+export function rotate(q: number[], v: number[]) {
   return multiply(multiply(q, [...v, 0]), conjugate(q)).slice(0, 3);
 }
-export function axisAngle(axis, angle) {
+export function axisAngle(axis: number[], angle: number) {
   return [
     ...normalize(axis).map((value) => value * Math.sin(angle / 2)),
     Math.cos(angle / 2),
   ];
 }
-const cross = (a, b) => [
+const cross = (a: number[], b: number[]) => [
   a[1] * b[2] - a[2] * b[1],
   a[2] * b[0] - a[0] * b[2],
   a[0] * b[1] - a[1] * b[0],
 ];
-const limit = (v, maximum) => {
+const limit = (v: number[], maximum: number) => {
   const magnitude = length(v);
   return magnitude > maximum
     ? v.map((value) => (value * maximum) / magnitude)
@@ -49,7 +65,7 @@ const limit = (v, maximum) => {
 };
 
 // +Z is the instrument boresight; projected +Y is the secondary reference.
-export function pointingAttitude(direction, reference) {
+export function pointingAttitude(direction: number[], reference: number[]) {
   const z = normalize(direction);
   if (length(z) < 0.5)
     throw new RangeError('Pointing direction must be nonzero');
@@ -78,7 +94,7 @@ export function pointingAttitude(direction, reference) {
   return normalize(q);
 }
 
-export function rotationError(attitude, target) {
+export function rotationError(attitude: number[], target: number[]) {
   let q = normalize(multiply(conjugate(attitude), target));
   if (q[3] < 0) q = q.map((value) => -value);
   const sine = length(q.slice(0, 3));
@@ -94,19 +110,19 @@ export function rotationError(attitude, target) {
 export const TARGETS = Object.freeze(
   [
     {
-      id: 'earth',
+      id: 'earth' as const,
       name: 'Earth',
       direction: normalize([0.46, -0.69, 0.56]),
       reference: normalize([-0.7, 0.7, 0.4]),
     },
     {
-      id: 'sun',
+      id: 'sun' as const,
       name: 'Sun',
       direction: normalize([-0.76, 0.36, -0.54]),
       reference: normalize([0.3, 1, 0.2]),
     },
     {
-      id: 'star',
+      id: 'star' as const,
       name: 'Star',
       direction: normalize([0.7, 0.5, -0.51]),
       reference: normalize([-0.6, 0.8, 0.1]),
@@ -119,11 +135,11 @@ export const TARGETS = Object.freeze(
   ),
 );
 
-const finiteArray = (value, size) =>
+const finiteArray = (value: unknown, size: number): value is number[] =>
   Array.isArray(value) && value.length === size && value.every(Number.isFinite);
-const bounded = (value, maximum, fallback = 0) =>
-  Number.isFinite(value) ? Math.min(maximum, Math.max(0, value)) : fallback;
-export function createModel(saved = {}) {
+const bounded = (value: number | undefined, maximum: number, fallback = 0) =>
+  Number.isFinite(value) ? Math.min(maximum, Math.max(0, value!)) : fallback;
+export function createModel(saved: Readonly<Partial<MotionState>> = {}): Model {
   const validQ = finiteArray(saved.attitude, 4) && length(saved.attitude) > 0.1;
   const model = {
     attitude: validQ
@@ -137,8 +153,8 @@ export function createModel(saved = {}) {
       ? limit([...saved.omega], LIMITS.rate)
       : [-0.11, 0.07, -0.1],
     target:
-      Number.isInteger(saved.target) && TARGETS[saved.target]
-        ? saved.target
+      Number.isInteger(saved.target) && TARGETS[saved.target!]
+        ? saved.target!
         : 0,
     gain: bounded(saved.gain, 100, 45),
     damping: bounded(saved.damping, 100, 55),
@@ -157,7 +173,7 @@ export function createModel(saved = {}) {
   if (!model.locked && model.dwell >= LIMITS.dwell) model.dwell = 0;
   return model;
 }
-export function selectTarget(model, index) {
+export function selectTarget(model: Model, index: number) {
   if (!Number.isInteger(index) || !TARGETS[index]) return;
   model.target = index;
   model.targetElapsed = 0;
@@ -165,7 +181,7 @@ export function selectTarget(model, index) {
   model.locked = false;
 }
 
-function relativeRate(model, desiredWorldRate) {
+function relativeRate(model: Model, desiredWorldRate: number[]) {
   const desired = rotate(conjugate(model.attitude), desiredWorldRate);
   return model.omega.map((value, i) => value - desired[i]);
 }
@@ -173,7 +189,7 @@ function relativeRate(model, desiredWorldRate) {
 // The desired angular velocity is supplied in world coordinates; transform it
 // into the same body frame as omega before applying relative-rate damping.
 export function integrate(
-  model,
+  model: Model,
   target = TARGETS[model.target].attitude,
   desiredWorldRate = [0, 0, 0],
   dt = STEP,
@@ -211,7 +227,12 @@ export function integrate(
     torque: [...torque],
   };
 }
-export function advance(model, elapsed, onTarget, onLock) {
+export function advance(
+  model: Model,
+  elapsed: number,
+  onTarget?: (index: number) => void,
+  onLock?: (index: number) => void,
+) {
   if (!Number.isFinite(elapsed) || elapsed <= 0) return false;
   // The shell excludes hidden/paused time. Bound an unexpected stall without
   // introducing a variable integration timestep.
@@ -230,7 +251,7 @@ export function advance(model, elapsed, onTarget, onLock) {
   }
   return true;
 }
-export function snapshot(model) {
+export function snapshot(model: Model): MotionState {
   return {
     attitude: [...model.attitude],
     omega: [...model.omega],

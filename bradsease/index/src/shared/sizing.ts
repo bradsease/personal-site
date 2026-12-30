@@ -1,4 +1,4 @@
-export function viewportSize(element) {
+export function viewportSize(element: HTMLElement) {
   return {
     width: Math.max(1, element.clientWidth),
     height: Math.max(1, element.clientHeight),

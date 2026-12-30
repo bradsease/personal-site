@@ -79,12 +79,11 @@ def main():
             [round(sumprod(axis, v)) for axis in frame]
             for frame, v in zip(frames, vectors(target), strict=True)
         ]
-        output.append(f"export const {name} = [")
+        output.append(f"export const {name}: [number, number, number][] = [")
         output.extend(f"  {dumps(p)}," for p in points)
         output.append("];")
     output_path = (
-        Path(__file__).resolve().parents[2]
-        / "index/public/js/scenes/missions/forecast.js"
+        Path(__file__).resolve().parents[2] / "index/src/scenes/missions/forecast.ts"
     )
     output_path.write_text("\n".join(output) + "\n")
 

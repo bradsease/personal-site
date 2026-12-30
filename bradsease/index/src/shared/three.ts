@@ -2,7 +2,7 @@
 import * as THREE from '../vendor/three/three.module.js';
 export { THREE };
 
-export function createRenderer(canvas) {
+export function createRenderer(canvas: HTMLCanvasElement) {
   const context = canvas.getContext('webgl2', { alpha: true, antialias: true });
   if (!context) throw new Error('WebGL 2 is unavailable');
   const renderer = new THREE.WebGLRenderer({
@@ -18,10 +18,17 @@ export function createRenderer(canvas) {
 // Omit transparent margins from the multisampled buffer. Keep the original
 // projection and pointer/focus area by offsetting the WebGL viewport inside
 // the full-size border-box canvas. Align the insets to device pixels.
-export function setRenderArea(renderer, width, height, x, y, radius) {
+export function setRenderArea(
+  renderer: THREE.WebGLRenderer,
+  width: number,
+  height: number,
+  x: number,
+  y: number,
+  radius: number,
+) {
   const ratio = renderer.getPixelRatio();
   // Fractional CSS padding can resample the canvas even at integer DPR.
-  function inset(distance) {
+  function inset(distance: number) {
     let pixels = Math.max(0, Math.floor(distance - radius));
     while (pixels && !Number.isInteger(pixels * ratio)) pixels--;
     return pixels;
@@ -36,7 +43,7 @@ export function setRenderArea(renderer, width, height, x, y, radius) {
   renderer.setViewport(-left, -bottom, width, height);
 }
 
-export function resetRenderer(renderer) {
+export function resetRenderer(renderer: THREE.WebGLRenderer) {
   renderer.setRenderTarget(null);
   renderer.setScissorTest(false);
   renderer.autoClear = true;
@@ -51,23 +58,33 @@ export function resetRenderer(renderer) {
   renderer.info.reset();
 }
 
-export function releaseRenderer(renderer) {
+export function releaseRenderer(renderer: THREE.WebGLRenderer) {
   renderer.dispose();
   renderer.forceContextLoss();
 }
 
+type RenderObject = THREE.Object3D &
+  Partial<
+    Pick<THREE.InstancedMesh, 'geometry' | 'material' | 'isInstancedMesh'>
+  >;
+type Material = THREE.Material & { uniforms?: Record<string, THREE.IUniform> };
+
 // Dispose each resource once, even when multiple meshes or uniforms share it.
-export function disposeTree(root) {
-  const resources = new Set();
-  root.traverse((object) => {
-    if (object.isInstancedMesh) resources.add(object);
+export function disposeTree(root: THREE.Object3D) {
+  const resources = new Set<{ dispose(): void }>();
+  root.traverse((object: RenderObject) => {
+    if (object.isInstancedMesh) resources.add(object as THREE.InstancedMesh);
     if (object.geometry) resources.add(object.geometry);
-    for (const material of [object.material].flat().filter(Boolean)) {
+    for (const material of [object.material]
+      .flat()
+      .filter(Boolean) as Material[]) {
       resources.add(material);
-      for (const value of Object.values(material))
-        if (value?.isTexture) resources.add(value);
+      for (const value of Object.values(material) as unknown[])
+        if ((value as THREE.Texture | null)?.isTexture)
+          resources.add(value as THREE.Texture);
       for (const { value } of Object.values(material.uniforms ?? {}))
-        if (value?.isTexture) resources.add(value);
+        if ((value as THREE.Texture | null)?.isTexture)
+          resources.add(value as THREE.Texture);
     }
   });
   for (const resource of resources) resource.dispose();

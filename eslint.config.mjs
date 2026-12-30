@@ -1,8 +1,10 @@
+import { defineConfig } from 'eslint/config';
+import tseslint from 'typescript-eslint';
 import js from '@eslint/js';
 import globals from 'globals';
 
-export default [
-  { ignores: ['bradsease/index/public/js/vendor/**'] },
+export default defineConfig([
+  { ignores: ['bradsease/index/public/js/**'] },
   js.configs.recommended,
   {
     rules: {
@@ -14,12 +16,13 @@ export default [
     },
   },
   {
-    files: ['bradsease/index/public/js/**/*.js'],
+    files: ['bradsease/index/src/**/*.ts'],
+    extends: [tseslint.configs.recommended],
     languageOptions: { globals: globals.browser },
     rules: { 'no-console': 'error' },
   },
   {
-    files: ['tests/**/*.mjs', 'eslint.config.mjs'],
+    files: ['tests/**/*.mjs', 'eslint.config.mjs', 'bradsease/build.mjs'],
     languageOptions: { globals: { ...globals.node, ...globals.browser } },
   },
-];
+]);
