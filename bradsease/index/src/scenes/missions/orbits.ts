@@ -91,9 +91,13 @@ function interpolate(values: number[][], index: number) {
   );
 }
 
+export function isForecast(id: MissionId | ForecastId): id is ForecastId {
+  return Object.hasOwn(forecast, id);
+}
+
 export function trajectory(id: MissionId | ForecastId) {
-  const orbit = orbits[id as keyof typeof orbits] as Orbit | undefined;
-  if (!orbit) return forecast[id as ForecastId];
+  if (isForecast(id)) return forecast[id];
+  const orbit = orbits[id];
   if (orbit.samples) return orbit.samples;
   return Array.from({ length: 361 }, (_, i) =>
     position(orbit, (orbit.period * i) / 360),

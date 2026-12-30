@@ -3,6 +3,7 @@ import test from 'node:test';
 import { Element, fire } from './helpers/element.mjs';
 import {
   THREE,
+  disposeTree,
   setRenderArea,
 } from '../../bradsease/index/public/js/shared/three.js';
 import { mount as gnc } from '../../bradsease/index/public/js/scenes/gnc/index.js';
@@ -150,4 +151,28 @@ test('all atlas paths and moving markers stay inside the rendered region while r
   ctx.abort.abort();
   scene.dispose();
   assert.equal(canvas.style.padding, '');
+});
+
+test('shared geometry, materials, textures and shader uniforms are disposed once', () => {
+  const root = new THREE.Group();
+  const map = new THREE.Texture();
+  const clouds = new THREE.Texture();
+  const geometry = new THREE.BufferGeometry();
+  const surface = new THREE.MeshBasicMaterial({ map });
+  const shader = new THREE.ShaderMaterial({
+    uniforms: {
+      day: { value: map },
+      clouds: { value: clouds },
+      enabled: { value: true },
+    },
+  });
+  const instances = new THREE.InstancedMesh(geometry, surface, 1);
+  root.add(instances, new THREE.Mesh(geometry, [surface, shader]));
+  const resources = [instances, geometry, surface, shader, map, clouds];
+  const disposed = [];
+  for (const resource of resources)
+    resource.addEventListener('dispose', () => disposed.push(resource));
+  disposeTree(root);
+  assert.equal(disposed.length, resources.length);
+  for (const resource of resources) assert.ok(disposed.includes(resource));
 });

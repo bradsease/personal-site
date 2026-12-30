@@ -634,8 +634,8 @@ function createToolbar(
     parent: HTMLElement,
     key: 'gain' | 'damping' | 'yEffectiveness',
     name: string,
-    glyph: keyof typeof icons = key as keyof typeof icons,
   ) {
+    const glyph = key === 'yEffectiveness' ? 'fault' : key;
     const label = document.createElement('label');
     label.className = 'gnc-setting';
     label.title = name;
@@ -681,7 +681,6 @@ function createToolbar(
     controls,
     'yEffectiveness',
     'Y-axis actuator fault — remaining control',
-    'fault',
   );
   fault.label.className += ' gnc-fault';
   listen(fault.input, 'change', () =>
@@ -724,10 +723,12 @@ export function mount({
   const clampPitch = (angle: number) =>
     Math.max(-pitchLimit, Math.min(pitchLimit, angle));
   const view = {
-    yaw: Number.isFinite(state?.view?.yaw) ? wrap(state!.view.yaw) : 0,
-    pitch: Number.isFinite(state?.view?.pitch)
-      ? clampPitch(state!.view.pitch)
-      : 0,
+    yaw:
+      state?.view && Number.isFinite(state.view.yaw) ? wrap(state.view.yaw) : 0,
+    pitch:
+      state?.view && Number.isFinite(state.view.pitch)
+        ? clampPitch(state.view.pitch)
+        : 0,
   };
   let viewChanged = true;
   let indicatorBottom = 1;
@@ -748,7 +749,7 @@ export function mount({
     earth.traverse((object) => object.layers.set(1));
     stars.layers.set(1);
     scene.children.forEach((object) => {
-      if ((object as THREE.Light).isLight) object.layers.enable(1);
+      if (object instanceof THREE.Light) object.layers.enable(1);
     });
     camera.layers.enable(1);
   }
@@ -983,7 +984,7 @@ export function mount({
     return Math.max(0, distance);
   }
   function updateBackground() {
-    if (!background.parentNode) return;
+    if (!context || !background.parentNode) return;
     if (viewChanged && !background.hidden) {
       background.hidden = true;
       canvas.style.padding = '';
@@ -994,7 +995,7 @@ export function mount({
       renderer.render(scene, camera);
       background.width = canvas.width;
       background.height = canvas.height;
-      context!.drawImage(canvas, 0, 0);
+      context.drawImage(canvas, 0, 0);
       background.hidden = false;
       camera.layers.set(0);
       // Enclose the entire 3D beam, even when it swings toward the camera.

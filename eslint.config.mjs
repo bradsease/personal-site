@@ -19,7 +19,24 @@ export default defineConfig([
     files: ['bradsease/index/src/**/*.ts'],
     extends: [tseslint.configs.recommended],
     languageOptions: { globals: globals.browser },
-    rules: { 'no-console': 'error' },
+    rules: {
+      'no-console': 'error',
+      '@typescript-eslint/no-non-null-assertion': 'error',
+      'no-restricted-syntax': [
+        'error',
+        {
+          // consistent-type-assertions exempts const assertions.
+          selector: 'TSAsExpression, TSTypeAssertion',
+          message:
+            'Use inference, a type annotation, satisfies or narrowing instead of a type assertion.',
+        },
+        {
+          selector: '[definite=true]',
+          message:
+            'Initialize the value or check it before use instead of asserting definite assignment.',
+        },
+      ],
+    },
   },
   {
     files: ['tests/**/*.mjs', 'eslint.config.mjs', 'bradsease/build.mjs'],

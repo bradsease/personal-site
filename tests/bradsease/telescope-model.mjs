@@ -395,3 +395,22 @@ test('plain-value snapshot preserves held frame, pending shutter, grain seed, an
   copy.advance(0.45);
   assert.deepEqual(copy.snapshot(), original.snapshot());
 });
+
+test('a long diagonal exposure preserves total flux with sparse kernel storage', () => {
+  const path = [
+    { time: 0, x: -260, y: -260 },
+    { time: 1, x: 260, y: 260 },
+  ];
+  // At two pixels per unit the track bounds exceed a million pixels.
+  const signal = integrateFrame(frame(0, 1, path), [point], 1280, 1280);
+  close(sum(signal), point.flux, 1e-4);
+});
+
+test('clean development needs no samples and noisy development requires them', () => {
+  const signal = new Float32Array(4);
+  assert.equal(developFrame(signal, null, 2, 2, 0).length, 16);
+  assert.throws(
+    () => developFrame(signal, null, 2, 2, 0.36),
+    /requires samples/,
+  );
+});

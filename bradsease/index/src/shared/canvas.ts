@@ -1,8 +1,8 @@
 // A scene can be disposed directly or by the shell aborting its mount.
 export function bindCanvas(canvas: HTMLCanvasElement, label: string) {
   const { cursor, touchAction } = canvas.style;
-  const attributes = ['aria-label', 'tabindex'].map(
-    (name) => [name, canvas.getAttribute(name)] as const,
+  const attributes = ['aria-label', 'tabindex'].map<[string, string | null]>(
+    (name) => [name, canvas.getAttribute(name)],
   );
   const controller = new AbortController();
   const { signal } = controller;
@@ -11,12 +11,12 @@ export function bindCanvas(canvas: HTMLCanvasElement, label: string) {
   canvas.style.touchAction = 'none';
   return {
     signal,
-    listen<K extends keyof DocumentEventMap>(
-      target: EventTarget,
+    listen<K extends keyof HTMLElementEventMap>(
+      target: HTMLElement,
       type: K,
-      handler: (event: DocumentEventMap[K]) => void,
+      handler: (event: HTMLElementEventMap[K]) => void,
     ) {
-      target.addEventListener(type, handler as EventListener, { signal });
+      target.addEventListener(type, handler, { signal });
     },
     restore() {
       controller.abort();

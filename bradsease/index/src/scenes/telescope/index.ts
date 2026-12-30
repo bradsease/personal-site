@@ -36,6 +36,29 @@ const css = `
 .telescope-tools .telescope-progress .progress-value{stroke-dasharray:113.097;stroke-dashoffset:113.097}
 `;
 
+function detectorContext(canvas: HTMLCanvasElement) {
+  const context = canvas.getContext('2d');
+  if (!context) throw new Error('Canvas 2D is unavailable');
+  return context;
+}
+
+function toolbarElements(root: HTMLElement) {
+  const view = root.ownerDocument.defaultView;
+  const exposureInput = root.querySelector('[data-exposure]');
+  const noiseInput = root.querySelector('[data-noise]');
+  const progress = root.querySelector('[data-progress]');
+  const ring = root.querySelector('.progress-value');
+  if (
+    !view ||
+    !(exposureInput instanceof view.HTMLInputElement) ||
+    !(noiseInput instanceof view.HTMLInputElement) ||
+    !progress ||
+    !(ring instanceof view.SVGCircleElement)
+  )
+    throw new Error('Missing telescope controls');
+  return { exposureInput, noiseInput, progress, ring };
+}
+
 export function mount({
   canvas,
   renderer: context,
@@ -93,11 +116,7 @@ export function mount({
     </label>
     <span data-progress role="progressbar" aria-label="Exposure progress" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" class="sr-only"></span>`;
   controls.append(root);
-  const exposureInput =
-    root.querySelector<HTMLInputElement>('[data-exposure]')!;
-  const noiseInput = root.querySelector<HTMLInputElement>('[data-noise]')!;
-  const progress = root.querySelector<HTMLElement>('[data-progress]')!;
-  const ring = root.querySelector<SVGCircleElement>('.progress-value')!;
+  const { exposureInput, noiseInput, progress, ring } = toolbarElements(root);
   exposureInput.value = String(
     Math.round((100 * Math.log(model.exposure / 0.01)) / Math.log(400)),
   );
@@ -112,7 +131,7 @@ export function mount({
 
   // Never append a second visible canvas or own an animation loop.
   const imageCanvas = document.createElement('canvas');
-  const imageContext = imageCanvas.getContext('2d')!;
+  const imageContext = detectorContext(imageCanvas);
 
   listen(exposureInput, 'input', () => {
     model.setExposure(0.01 * 400 ** (Number(exposureInput.value) / 100));
@@ -137,10 +156,14 @@ export function mount({
   listen(noiseInput, 'change', () =>
     announce(`Sensor noise ${Math.round(model.noise * 100)} percent.`),
   );
-  listen(document, 'visibilitychange', () => {
-    lastWall = now();
-    if (!document.hidden && !isPaused) recordInput(lastWall);
-  });
+  document.addEventListener(
+    'visibilitychange',
+    () => {
+      lastWall = now();
+      if (!document.hidden && !isPaused) recordInput(lastWall);
+    },
+    { signal: localSignal },
+  );
   listen(canvas, 'pointerdown', (event) => {
     if (pointer || (event.button !== undefined && event.button !== 0)) return;
     pointer = { id: event.pointerId, x: event.clientX, y: event.clientY };
@@ -269,23 +292,26 @@ export function mount({
     }
     // A noise adjustment redevelops the same exposure with the same grain.
     if (developedNoise !== noise) {
+      const signal = workspace.signal;
+      if (!signal || !backgroundMap || !detectorImage)
+        throw new Error('Missing detector buffers');
       if (noise > 0)
         samples ??= detectorSamples(
-          workspace.signal!.length,
+          signal.length,
           (model.seed ^ Math.imul(frame.serial + 1, 0x9e3779b1)) >>> 0,
           sampleStorage,
         );
       developFrame(
-        workspace.signal!,
+        signal,
         samples,
         imageCanvas.width,
         imageCanvas.height,
         noise,
-        backgroundMap!,
-        detectorImage!.data,
+        backgroundMap,
+        detectorImage.data,
         frameGain(frame.duration),
       );
-      imageContext.putImageData(detectorImage!, 0, 0);
+      imageContext.putImageData(detectorImage, 0, 0);
       developedNoise = noise;
     }
   }

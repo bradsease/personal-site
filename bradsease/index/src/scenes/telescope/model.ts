@@ -55,8 +55,9 @@ interface Track {
   top: number;
   bottom: number;
   phases: Map<number, Kernel>;
-  dense?: Float64Array | null;
-  sparse?: Map<number, number>;
+  storage?:
+    | { dense: Float64Array; sparse?: never }
+    | { dense?: never; sparse: Map<number, number> };
   touched?: number[];
 }
 interface BackgroundProfile {
@@ -110,9 +111,9 @@ export function random(seed: number) {
 
 export function makeSources(seed = 631): Source[] {
   const rng = random(seed);
-  const stars = Array.from({ length: 1900 }, (_, id) => ({
+  const stars = Array.from({ length: 1900 }, (_, id): Source => ({
     id,
-    kind: 'star' as const,
+    kind: 'star',
     x: (rng() - 0.5) * FIELD.width,
     y: (rng() - 0.5) * FIELD.height,
     vx: 0,
@@ -156,10 +157,13 @@ export function makeSources(seed = 631): Source[] {
       });
     }
   }
-  satellites.forEach((source, id) =>
-    Object.assign(source, { id: stars.length + id, kind: 'satellite' }),
+  return stars.concat(
+    satellites.map((source, id): Source => ({
+      ...source,
+      id: stars.length + id,
+      kind: 'satellite',
+    })),
   );
-  return [...stars, ...(satellites as Source[])];
 }
 
 export function wrap(value: number, period: number) {
@@ -186,6 +190,10 @@ const clamp = (n: number, low: number, high: number) =>
   Math.max(low, Math.min(high, n));
 const cameraCopy = ({ x, y }: Point) => ({ x, y });
 
+function finite(value: unknown): value is number {
+  return Number.isFinite(value);
+}
+
 export class ExposureModel {
   declare seed: number;
   declare sources: Source[];
@@ -201,18 +209,18 @@ export class ExposureModel {
   declare frame: Frame;
   constructor(state: Partial<ExposureState> = {}) {
     state = state && typeof state === 'object' ? state : {};
-    this.seed = Number.isFinite(state.seed) ? state.seed! >>> 0 : 631;
+    this.seed = finite(state.seed) ? state.seed >>> 0 : 631;
     this.sources = makeSources(this.seed);
     this.exposure = DEFAULT_EXPOSURE;
     this.noise = DEFAULT_NOISE;
     this.setExposure(state.exposure);
     this.setNoise(state.noise);
-    this.time = Number.isFinite(state.time) ? state.time! : 0;
+    this.time = finite(state.time) ? state.time : 0;
     this.camera = {
-      x: Number.isFinite(state.camera?.x) ? state.camera!.x : 0,
-      y: Number.isFinite(state.camera?.y) ? state.camera!.y : 0,
+      x: finite(state.camera?.x) ? state.camera.x : 0,
+      y: finite(state.camera?.y) ? state.camera.y : 0,
     };
-    this.serial = Number.isFinite(state.serial) ? state.serial! : 0;
+    this.serial = finite(state.serial) ? state.serial : 0;
     this.queue = Array.isArray(state.queue)
       ? state.queue.filter(validPoint).map((point) => ({ ...point }))
       : [];
@@ -233,27 +241,27 @@ export class ExposureModel {
     };
     if (validFrame(state.frame)) this.frame = copyFrame(state.frame);
     if (
-      Number.isFinite(state.activeDuration) &&
-      Number.isFinite(state.start) &&
+      finite(state.activeDuration) &&
+      finite(state.start) &&
       Array.isArray(state.path) &&
       state.path.length &&
-      state.start! <= this.time &&
-      this.time - state.start! < state.activeDuration! &&
-      state.activeDuration! >= 0.01
+      state.start <= this.time &&
+      this.time - state.start < state.activeDuration &&
+      state.activeDuration >= 0.01
     ) {
-      this.activeDuration = clamp(state.activeDuration!, 0.01, 4);
-      this.start = state.start!;
+      this.activeDuration = clamp(state.activeDuration, 0.01, 4);
+      this.start = state.start;
       this.path = state.path.filter(validPoint).map((point) => ({ ...point }));
       if (!this.path.length) this.path = [{ time: this.time, ...this.camera }];
     }
   }
 
   setExposure(seconds?: number) {
-    if (Number.isFinite(seconds)) this.exposure = clamp(seconds!, 0.01, 4);
+    if (finite(seconds)) this.exposure = clamp(seconds, 0.01, 4);
   }
 
   setNoise(value?: number) {
-    if (Number.isFinite(value)) this.noise = clamp(value!, 0, 1);
+    if (finite(value)) this.noise = clamp(value, 0, 1);
   }
 
   recordCamera(x: number, y: number, time = this.time) {
@@ -290,7 +298,7 @@ export class ExposureModel {
           duration: this.activeDuration,
           path: this.path.map((point) => ({ ...point })),
         };
-        const camera = this.path.at(-1)!;
+        const camera = this.lastPoint;
         this.start = this.time;
         this.activeDuration = this.exposure;
         this.path = [{ time: this.time, x: camera.x, y: camera.y }];
@@ -302,15 +310,22 @@ export class ExposureModel {
     return completed;
   }
 
+  private get lastPoint() {
+    const point = this.path.at(-1);
+    if (!point) throw new Error('Empty exposure path');
+    return point;
+  }
+
   appendUntil(end: number) {
     while (this.queue.length && this.queue[0].time <= end) {
-      const point = this.queue.shift()!;
+      const point = this.queue[0];
+      this.queue.shift();
       this.path.push({
         ...point,
-        time: Math.max(this.path.at(-1)!.time, point.time),
+        time: Math.max(this.lastPoint.time, point.time),
       });
     }
-    const last = this.path.at(-1)!;
+    const last = this.lastPoint;
     const next = this.queue[0];
     if (next && next.time > last.time) {
       const fraction = clamp((end - last.time) / (next.time - last.time), 0, 1);
@@ -324,9 +339,10 @@ export class ExposureModel {
     }
     // Bound stationary histories, preserving every turn/reversal.
     while (this.path.length >= 3) {
-      const a = this.path.at(-3)!,
-        b = this.path.at(-2)!,
-        c = this.path.at(-1)!;
+      const n = this.path.length;
+      const a = this.path[n - 3],
+        b = this.path[n - 2],
+        c = this.path[n - 1];
       if (a.x !== b.x || b.x !== c.x || a.y !== b.y || b.y !== c.y) break;
       this.path.splice(-2, 1);
     }
@@ -358,18 +374,25 @@ function validPoint(point: TimedPoint) {
 }
 
 function validFrame(frame?: Frame): frame is Frame {
-  return (frame &&
+  if (!frame) return false;
+  return (
     [frame.serial, frame.seed, frame.start, frame.end, frame.duration].every(
       Number.isFinite,
     ) &&
     frame.duration > 0 &&
     Array.isArray(frame.path) &&
     frame.path.length >= 2 &&
-    frame.path.every(validPoint))!;
+    frame.path.every(validPoint)
+  );
 }
 
 function copyFrame(frame: Frame) {
   return { ...frame, path: frame.path.map((point) => ({ ...point })) };
+}
+
+function evictOldest<K, V>(cache: Map<K, V>) {
+  const first = cache.keys().next();
+  if (!first.done) cache.delete(first.value);
 }
 
 const psfTables = new Map<number, PsfTable>();
@@ -378,7 +401,8 @@ const psfTables = new Map<number, PsfTable>();
 const SOURCE_PHASES = 4;
 function psfTable(scale: number) {
   const sigma = Math.max(0.58, 0.8 * scale);
-  if (psfTables.has(sigma)) return psfTables.get(sigma)!;
+  const cached = psfTables.get(sigma);
+  if (cached) return cached;
   const radius = Math.ceil(sigma * 3),
     count = radius * 2 + 2;
   const kernels = Array.from({ length: 64 }, (_, phase) => {
@@ -394,7 +418,7 @@ function psfTable(scale: number) {
     return kernel;
   });
   const table = { radius, count, kernels };
-  if (psfTables.size >= 4) psfTables.delete(psfTables.keys().next().value!);
+  if (psfTables.size >= 4) evictOldest(psfTables);
   psfTables.set(sigma, table);
   return table;
 }
@@ -448,14 +472,14 @@ function pathKernel(
   detectorWidth: number,
 ) {
   const key = phaseX + phaseY * SOURCE_PHASES;
-  if (track.phases.has(key)) return track.phases.get(key)!;
+  const cached = track.phases.get(key);
+  if (cached) return cached;
   const stride = track.right - track.left + 1,
     rows = track.bottom - track.top + 1;
-  if (track.dense === undefined)
-    track.dense =
-      stride * rows <= 1000000 ? new Float64Array(stride * rows) : null;
-  const dense = track.dense;
-  const sparse = dense ? null : (track.sparse ||= new Map<number, number>());
+  const { dense, sparse } = (track.storage ??=
+    stride * rows <= 1000000
+      ? { dense: new Float64Array(stride * rows) }
+      : { sparse: new Map<number, number>() });
   const touched = (track.touched ||= []);
   touched.length = 0;
   const { count, radius, kernels } = psf;
@@ -487,8 +511,8 @@ function pathKernel(
             if (dense[index] === 0) touched.push(index);
             dense[index] += value;
           } else {
-            if (!sparse!.has(index)) touched.push(index);
-            sparse!.set(index, (sparse!.get(index) || 0) + value);
+            if (!sparse.has(index)) touched.push(index);
+            sparse.set(index, (sparse.get(index) || 0) + value);
           }
         }
       }
@@ -504,7 +528,7 @@ function pathKernel(
     x[i] = (index % stride) + track.left;
     y[i] = Math.floor(index / stride) + track.top;
     offset[i] = x[i] + y[i] * detectorWidth;
-    value[i] = dense ? dense[index] : sparse!.get(index)!;
+    value[i] = dense ? dense[index] : (sparse.get(index) ?? 0);
     if (dense) dense[index] = 0;
   }
   sparse?.clear();
@@ -624,8 +648,7 @@ export function detectorSamples(
     storage.shot?.length === length ? storage.shot : new Float32Array(length);
   const read =
     storage.read?.length === length ? storage.read : new Float32Array(length);
-  storage.shot = shot;
-  storage.read = read;
+  const samples = Object.assign(storage, { shot, read });
   let state = seed | 0;
   for (let i = 0; i < length; i++) {
     state = (state + 0x6d2b79f5) | 0;
@@ -635,7 +658,7 @@ export function detectorSamples(
     shot[i] = NORMAL[bits & 4095];
     read[i] = NORMAL[(bits >>> 12) & 4095];
   }
-  return storage as Samples;
+  return samples;
 }
 
 const backgroundProfiles = new WeakMap<Float32Array, BackgroundProfile>();
@@ -655,7 +678,8 @@ const detectorPalette = Uint32Array.from(
   },
 );
 function backgroundProfile(map: Float32Array) {
-  if (backgroundProfiles.has(map)) return backgroundProfiles.get(map)!;
+  const cached = backgroundProfiles.get(map);
+  if (cached) return cached;
   const length = map.length;
   const photons = new Float32Array(length),
     root = new Float32Array(length);
@@ -687,10 +711,10 @@ const TONE = Float32Array.from(
 const defaultBackgrounds = new Map<string, Float32Array>();
 function defaultBackground(width: number, height: number) {
   const key = `${width},${height}`;
-  if (defaultBackgrounds.has(key)) return defaultBackgrounds.get(key)!;
+  const cached = defaultBackgrounds.get(key);
+  if (cached) return cached;
   const result = detectorBackground(width, height);
-  if (defaultBackgrounds.size >= 2)
-    defaultBackgrounds.delete(defaultBackgrounds.keys().next().value!);
+  if (defaultBackgrounds.size >= 2) evictOldest(defaultBackgrounds);
   defaultBackgrounds.set(key, result);
   return result;
 }
@@ -752,6 +776,7 @@ export function developFrame(
     }
     return pixels;
   }
+  if (!samples) throw new Error('Detector noise requires samples');
   for (let i = 0; i < signal.length; i++) {
     const source = signal[i],
       background = basePhotons[i],
@@ -759,8 +784,8 @@ export function developFrame(
     const deviation =
       strength *
         (source === 0 ? root[i] : Math.sqrt(photons)) *
-        samples!.shot[i] +
-      readStrength * samples!.read[i];
+        samples.shot[i] +
+      readStrength * samples.read[i];
     const measured = Math.max(0, photons + deviation);
     const tone = Math.round((measured - background) * gain * 64);
     const light = TONE[tone <= 0 ? 0 : tone >= 32767 ? 32767 : tone];

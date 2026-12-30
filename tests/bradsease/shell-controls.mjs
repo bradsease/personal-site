@@ -6,16 +6,19 @@ import {
   observeRanges,
 } from '../../bradsease/index/public/js/shared/controls.js';
 
+class Input {
+  type = 'range';
+}
+
 function range(min = '', max = '', value = '50') {
   const properties = new Map();
-  return {
+  return Object.assign(new Input(), {
     min,
     max,
     value,
     style: { setProperty: (name, next) => properties.set(name, next) },
-    matches: (selector) => selector === 'input[type="range"]',
     fill: () => properties.get('--v'),
-  };
+  });
 }
 
 test('Twilight navigation icons retain approved accent strokes and spacecraft details', () => {
@@ -46,6 +49,8 @@ test('range fills respect native defaults, explicit minimums, clamping and inval
 });
 
 test('rebuilt toolbars, native input and programmatic changes receive current range fills', () => {
+  const previousInput = globalThis.HTMLInputElement;
+  globalThis.HTMLInputElement = Input;
   const previousObserver = globalThis.MutationObserver;
   let observer;
   globalThis.MutationObserver = class {
@@ -82,6 +87,7 @@ test('rebuilt toolbars, native input and programmatic changes receive current ra
       ['25%', '75%'],
     );
     inputs[0].value = '180';
+    listeners.get('input')({ target: null });
     listeners.get('input')({ target: inputs[0] });
     assert.equal(inputs[0].fill(), '50%');
     inputs[1].value = '0';
@@ -92,5 +98,7 @@ test('rebuilt toolbars, native input and programmatic changes receive current ra
     assert.equal(observer.disconnected, true);
   } finally {
     globalThis.MutationObserver = previousObserver;
+    if (previousInput === undefined) delete globalThis.HTMLInputElement;
+    else globalThis.HTMLInputElement = previousInput;
   }
 });
