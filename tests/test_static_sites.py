@@ -3,6 +3,7 @@
 from html.parser import HTMLParser
 from pathlib import Path
 import re
+import struct
 import unittest
 from urllib.parse import urlsplit
 import xml.etree.ElementTree as ET
@@ -66,7 +67,9 @@ class StaticSiteTests(unittest.TestCase):
                 "images/favicon-32x32.png",
             ]
             if site == "bradsease":
-                required.extend(["images/profile_pic.avif", "images/profile_pic.jpg"])
+                required.extend(
+                    ["favicon.ico", "images/profile_pic.avif", "images/profile_pic.jpg"]
+                )
             else:
                 required.append("images/profile_pic.png")
             for name in required:
@@ -234,6 +237,31 @@ class StaticSiteTests(unittest.TestCase):
         self.assertIn("https://fontawesome.com/license/free", html)
         self.assertIn("CC BY 4.0", html)
         self.assertTrue((public("bradsease") / ".well-known" / "keybase.txt").is_file())
+
+    def test_brad_root_favicon_ico(self):
+        site = public("bradsease")
+        data = (site / "favicon.ico").read_bytes()
+        reserved, image_type, count = struct.unpack_from("<HHH", data, 0)
+        self.assertEqual((reserved, image_type, count), (0, 1, 2))
+        frames = {}
+        for index in range(count):
+            width, height, _, _, planes, bpp, size, offset = struct.unpack_from(
+                "<BBBBHHII", data, 6 + index * 16
+            )
+            self.assertEqual((planes, bpp), (1, 32))
+            payload = data[offset : offset + size]
+            self.assertEqual(len(payload), size)
+            self.assertEqual(payload[:8], b"\x89PNG\r\n\x1a\n")
+            png_width, png_height = struct.unpack_from(">II", payload, 16)
+            self.assertEqual((width or 256, height or 256), (png_width, png_height))
+            frames[(png_width, png_height)] = payload
+        self.assertEqual(set(frames), {(16, 16), (32, 32)})
+        self.assertEqual(
+            frames[(16, 16)], (site / "images" / "favicon-16x16.png").read_bytes()
+        )
+        self.assertEqual(
+            frames[(32, 32)], (site / "images" / "favicon-32x32.png").read_bytes()
+        )
 
     def test_brad_pages_share_twilight_with_accessible_contrast(self):
         site = public("bradsease")
