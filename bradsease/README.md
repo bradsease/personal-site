@@ -44,6 +44,7 @@ directly because this server uses its own response for unknown paths.
 - `index.html` is the homepage, titled “Brad Sease, PhD · Aerospace Engineer”.
 - `404.html` handles unknown paths and links back to the homepage.
 - `sitemap.xml` lists only the homepage.
+- `favicon.ico` bundles the 16 and 32 px favicons for root requests.
 - `.well-known/keybase.txt` contains verification text. Keep it unchanged.
 - `images/` holds the portrait, gallery previews and favicons.
 - `fonts/` holds the two local text font files.
@@ -80,7 +81,8 @@ Font Awesome CSS or JavaScript.
   Licence: `index/public/licenses/fontawesome.txt`.
 - Favicon: Lucide's orbit icon, by Lucide Icons and Contributors, under the ISC
   licence. Source: https://github.com/lucide-icons/lucide/blob/main/icons/orbit.svg.
-  Changes: colored periwinkle and rendered as transparent 16 and 32 px PNGs.
+  Changes: colored periwinkle and rendered as transparent 16 and 32 px PNGs and
+  a root `favicon.ico`.
   Licence: `index/public/licenses/lucide.txt`.
 - Layout: Adapted from Hugo Coder, copyright 2018 Luiz F. A. de Prá.
   Licence: `index/public/licenses/hugo-coder.txt`.
