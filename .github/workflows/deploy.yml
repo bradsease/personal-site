@@ -74,7 +74,7 @@ jobs:
 
           for site in bradandcat bradsease catives; do
             src="${site}/index/public/"
-            dest="${DEPLOY_PATH%/}/${site}/index/public/"
+            dest="${DEPLOY_PATH%/}/${site}/"
             if [ ! -d "$src" ]; then
               echo "::error::Missing source directory: ${src}"
               exit 1
